@@ -4598,3 +4598,50 @@ def duplicate_top_k_merged_into_root():
         .TOP_K(5, by=(c1.ASC(), c2.ASC(), oid.ASC()))
         .ORDER_BY(c1.ASC(), oid.ASC())
     )
+def aggregate_join_two_sided_key():
+    """
+    Test aggregation with a calculated grouping key that references
+    both inputs of a join.
+    """
+    return (
+        customers.CALCULATE(label=JOIN_STRINGS(" - ", market_segment, nation.name))
+        .PARTITION(name="groups", by=label)
+        .CALCULATE(label, n=COUNT(customers))
+        .ORDER_BY(label.ASC())
+    )
+
+
+def aggregate_join_nested_two_sided_key():
+    """
+    Test aggregation with a grouping key that references both inputs
+    of an inner join within a nested join structure.
+    """
+    return (
+        customers.CALCULATE(label=JOIN_STRINGS(" - ", nation.name, nation.region.name))
+        .PARTITION(name="groups", by=label)
+        .CALCULATE(label, n_customers=COUNT(customers))
+        .ORDER_BY(label.ASC())
+    )
+
+
+def aggregate_join_separate_keys():
+    """
+    Test that separate grouping keys referencing different join inputs
+    do not prevent a valid aggregate-join transposition.
+    """
+    return (
+        customers.CALCULATE(nation_name=nation.name)
+        .PARTITION(
+            name="groups",
+            by=(market_segment, nation_name),
+        )
+        .CALCULATE(
+            market_segment,
+            nation_name,
+            n=COUNT(customers),
+        )
+        .ORDER_BY(
+            market_segment.ASC(),
+            nation_name.ASC(),
+        )
+    )
