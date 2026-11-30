@@ -18,6 +18,7 @@ from .child_access import ChildAccess
 from .child_operator import ChildOperator
 from .collection_qdag import PyDoughCollectionQDAG
 from .collection_tree_form import CollectionTreeForm
+from .singular import Singular
 
 
 class Cross(ChildOperator):
@@ -140,7 +141,9 @@ class Cross(ChildOperator):
                 assert isinstance(term, ChildAccess)
                 return term.clone_with_parent(self)
             else:
-                return ChildReferenceExpression(self.child, 0, term_name)
+                # Inject the SINGULAR term when referencing the child since
+                # the child represents the rows of the CROSS operation.
+                return ChildReferenceExpression(Singular(self.child), 0, term_name)
 
     def to_tree_form_isolated(self, is_last: bool) -> CollectionTreeForm:
         result: CollectionTreeForm = super().to_tree_form_isolated(is_last)
