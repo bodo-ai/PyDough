@@ -123,7 +123,7 @@ def project_join_transpose(project: Project) -> RelationalNode:
         )
         new_input_col_sets[join_input_index][input_ref.name] = new_ref
     for name, expr in join.columns.items():
-        if expr in col_references:
+        if expr in col_references and name not in project.columns:
             assert isinstance(expr, ColumnReference)
             join_input_index = join.default_input_aliases.index(expr.input_name)
             pushable_columns[join_input_index].append(
