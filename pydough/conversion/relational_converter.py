@@ -66,7 +66,7 @@ from pydough.types.pydough_type import PyDoughType
 from .agg_removal import remove_redundant_aggs
 from .agg_split import split_partial_aggregates
 from .column_bubbler import bubble_column_names
-from .conversion_helpers import build_new_ref_name
+from .conversion_helpers import build_new_ref_name, deduplicate_orderings
 from .filter_pushdown import push_filters
 from .hybrid_connection import ConnectionType, HybridConnection
 from .hybrid_expressions import (
@@ -1944,6 +1944,10 @@ def optimize_relational_tree(
     # Re-run column pruning one last time to remove any columns that are no
     # longer used after the final round of transformations.
     root = pruner.prune_unused_columns(root)
+
+    # Remove repeated sort keys left behind by passes that rewrite root and
+    # limit orderings in place.
+    deduplicate_orderings(root)
 
     return root
 
