@@ -26,6 +26,7 @@ from pydough.qdag import (
     ChildReferenceExpression,
     CollationExpression,
     ColumnProperty,
+    Cross,
     Explode,
     ExpressionFunctionCall,
     GlobalContext,
@@ -70,6 +71,7 @@ from .hybrid_filter_merger import HybridFilterMerger
 from .hybrid_operations import (
     HybridCalculate,
     HybridCollectionAccess,
+    HybridCross,
     HybridExplode,
     HybridFilter,
     HybridLimit,
@@ -404,6 +406,9 @@ class HybridTranslator:
                         cannot_filter |= self.qdag_expr_contains_window(expr)
                 case PartitionBy():
                     reference_types.add(ConnectionType.AGGREGATION)
+                case Cross():
+                    reference_types.add(ConnectionType.SINGULAR_ONLY_MATCH)
+
             # Combine the various references to the child to identify the type
             # of connection and add the child. If it already exists, the index
             # of the existing child will be used instead, but the connection
@@ -1128,6 +1133,7 @@ class HybridTranslator:
                     expr_name not in hybrid.pipeline[-1].terms
                     and expr_name not in hybrid.ancestral_mapping
                 ):
+                    breakpoint()
                     raise KeyError(
                         f"Expression name {expr_name!r} not found in the terms of the pipeline: {', '.join(hybrid.pipeline[-1].terms | hybrid.ancestral_mapping)}"
                     )
@@ -1597,6 +1603,25 @@ class HybridTranslator:
                         HybridLimit(hybrid.pipeline[-1], node.records_to_keep)
                     )
                 return hybrid
+            case Cross():
+                hybrid = self.make_hybrid_tree(
+                    node.ancestor_context, parent, is_aggregate
+                )
+                child_tree: HybridTree = self.make_hybrid_tree(node.child, None, False)
+                cross: HybridCross = HybridCross(child_tree, node.child)
+                successor_hybrid = HybridTree(
+                    cross, dict.fromkeys(child_tree.ancestral_mapping, 0)
+                )
+                # Add a dummy no-op after the CROSS to ensure a
+                # buffer in the max_steps for other children.
+                successor_hybrid.add_operation(
+                    HybridNoop(successor_hybrid.pipeline[-1])
+                )
+                successor_hybrid.add_child(
+                    child_tree, ConnectionType.SINGULAR_ONLY_MATCH, 0, 1
+                )
+                hybrid.add_successor(successor_hybrid)
+                return successor_hybrid
             case PyDoughUserGeneratedCollectionQDag():
                 # A user-generated collection is a special case of a collection
                 # access that is not a sub-collection, but rather a user-defined
@@ -1753,6 +1778,10 @@ class HybridTranslator:
                         raise NotImplementedError(
                             f"{node.__class__.__name__} (child is {node.child_access.__class__.__name__})"
                         )
+                print()
+                print(parent)
+                print("***")
+                print(successor_hybrid)
                 self.define_root_link(parent, successor_hybrid, is_aggregate)
                 successor_hybrid.combine_ancestral_mappings(parent.ancestral_mapping)
                 return successor_hybrid

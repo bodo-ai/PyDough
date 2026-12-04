@@ -9,6 +9,7 @@ __all__ = [
     "HybridCalculate",
     "HybridChildPullUp",
     "HybridCollectionAccess",
+    "HybridCross",
     "HybridExplode",
     "HybridFilter",
     "HybridLimit",
@@ -27,9 +28,8 @@ import pydough.pydough_operators as pydop
 from pydough.qdag import (
     CollectionAccess,
     ColumnProperty,
+    PyDoughCollectionQDAG,
     PyDoughExpressionQDAG,
-)
-from pydough.qdag.collections.user_collection_qdag import (
     PyDoughUserGeneratedCollectionQDag,
 )
 from pydough.types import NumericType
@@ -120,9 +120,11 @@ class HybridOperation:
             raise ValueError(f"Term not found: {name}")
         if isinstance(term, HybridRefExpr):
             return term
-        if isinstance(term, HybridColumnExpr):
+        if isinstance(term, (HybridColumnExpr, HybridChildRefExpr)):
             return HybridRefExpr(name, term.typ)
-        raise ValueError(f"Term cannot be coerced to a reference: {name}")
+        raise ValueError(
+            f"Term cannot be coerced to a reference: {name} ({term.__class__.__name__})"
+        )
 
 
 class HybridRoot(HybridOperation):
@@ -556,3 +558,33 @@ class HybridExplode(HybridOperation):
 
     def __repr__(self):
         return f"EXPLODE[{self.explode_data}, {self.explode_spec.arg_list_string}]"
+
+
+class HybridCross(HybridOperation):
+    """
+    Class for HybridOperation corresponding to the CROSS operator.
+    """
+
+    def __init__(self, child: "HybridTree", qdag_context: PyDoughCollectionQDAG):
+        self.child: HybridTree = child
+
+        # Build up all of the pinned terms from the entire child.
+        terms: dict[str, HybridExpr] = {}
+        for term_name in sorted(child.ancestral_mapping):
+            expr: HybridExpr = child.retrieve_term(
+                term_name, child.ancestral_mapping[term_name]
+            )
+            terms[term_name] = HybridChildRefExpr(term_name, 0, expr.typ)
+
+        # Also include terms from the current context of the CROSS node:
+        for term_name in sorted(qdag_context.all_terms):
+            qdag_expr = qdag_context.get_term(term_name)
+            if isinstance(qdag_expr, PyDoughExpressionQDAG):
+                terms[term_name] = HybridChildRefExpr(
+                    term_name, 0, qdag_expr.pydough_type
+                )
+
+        super().__init__(terms, {}, [], self.child.pipeline[0].unique_exprs)
+
+    def __repr__(self):
+        return f"CROSS[{', '.join(sorted(self.terms))}]"

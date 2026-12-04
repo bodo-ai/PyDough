@@ -41,6 +41,7 @@ from .hybrid_operations import (
     HybridCalculate,
     HybridChildPullUp,
     HybridCollectionAccess,
+    HybridCross,
     HybridExplode,
     HybridFilter,
     HybridLimit,
@@ -255,6 +256,27 @@ class HybridTree:
         """
         parent_height: int = 0 if self.parent is None else self.parent.get_tree_height()
         return parent_height + 1
+
+    def retrieve_term(self, name, height) -> HybridExpr:
+        """
+        Retrieves the term with the given name at the specified height in the hybrid tree.
+
+        Args:
+            `name`: the name of the term to retrieve.
+            `height`: the height at which to retrieve the term.
+
+        Returns:
+            The HybridExpr corresponding to the term at the specified height.
+        """
+        if height < 0:
+            raise ValueError(f"Height cannot be negative: {height}")
+        if height == 0:
+            if name not in self.pipeline[-1].terms:
+                raise KeyError(f"Term '{name}' not found in hybrid tree")
+            return self.pipeline[-1].terms[name]
+        if self.parent is None:
+            raise KeyError("Tree does not have enough ancestors.")
+        return self.parent.retrieve_term(name, height - 1).shift_back(1)
 
     def add_operation(self, operation: HybridOperation) -> None:
         """
@@ -828,6 +850,9 @@ class HybridTree:
                 # underlying collection.
                 if not start_operation.user_collection.collection.always_exists():
                     return False
+            case HybridCross():
+                # Cross nodes always exist
+                pass
             case _:
                 raise NotImplementedError(
                     f"Invalid start of pipeline: {start_operation.__class__.__name__}"

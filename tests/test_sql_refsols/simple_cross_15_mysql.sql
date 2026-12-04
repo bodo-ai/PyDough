@@ -10,11 +10,11 @@ WITH _t1 AS (
   SELECT DISTINCT
     CASE WHEN r_name LIKE '%E%' THEN 'E' ELSE '*' END AS e
   FROM _t1
-), _s3 AS (
+), _s2 AS (
   SELECT DISTINCT
     CASE WHEN r_name LIKE '%I%' THEN 'I' ELSE '*' END AS i
   FROM _t1
-), _s5 AS (
+), _s3 AS (
   SELECT DISTINCT
     CASE WHEN r_name LIKE '%O%' THEN 'O' ELSE '*' END AS o
   FROM _t1
@@ -22,12 +22,12 @@ WITH _t1 AS (
 SELECT
   _s0.a COLLATE utf8mb4_bin AS a,
   _s1.e COLLATE utf8mb4_bin AS e,
-  _s3.i COLLATE utf8mb4_bin AS i,
-  _s5.o COLLATE utf8mb4_bin AS o
+  _s2.i COLLATE utf8mb4_bin AS i,
+  _s3.o COLLATE utf8mb4_bin AS o
 FROM _s0 AS _s0
 CROSS JOIN _s1 AS _s1
+CROSS JOIN _s2 AS _s2
 CROSS JOIN _s3 AS _s3
-CROSS JOIN _s5 AS _s5
 ORDER BY
   1,
   2,

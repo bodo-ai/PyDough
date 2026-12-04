@@ -18,6 +18,7 @@ __all__ = [
     "PartitionBy",
     "PartitionChild",
     "PyDoughCollectionQDAG",
+    "PyDoughUserGeneratedCollectionQDag",
     "Singular",
     "SubCollection",
     "TableCollection",
@@ -45,4 +46,5 @@ from .singular import Singular
 from .sub_collection import SubCollection
 from .table_collection import TableCollection
 from .top_k import TopK
+from .user_collection_qdag import PyDoughUserGeneratedCollectionQDag
 from .where import Where
