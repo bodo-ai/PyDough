@@ -220,6 +220,7 @@ from tests.test_pydough_functions.simple_pydough_functions import (
     window_filter_order_8,
     window_filter_order_9,
     window_filter_order_10,
+    window_kwargs_child_reuse,
     year_month_nation_orders,
     yoy_change_in_num_orders,
 )
@@ -7255,6 +7256,26 @@ from .testing_utilities import (
                 "cross_generated_collection_reverse_singular",
             ),
             id="cross_generated_collection_reverse_singular",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                window_kwargs_child_reuse,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "total_prev1": [27446089],
+                        "total_prev2": [22637897],
+                        "total_default100": [27446189],
+                        "total_default100_reordered": [27446189],
+                        "max_pct2": [2],
+                        "max_pct3": [3],
+                        "total_relsum_prev": [60025687],
+                        "total_relsum_cum": [148331483],
+                    }
+                ),
+                "window_kwargs_child_reuse",
+            ),
+            id="window_kwargs_child_reuse",
         ),
         pytest.param(
             PyDoughPandasTest(
