@@ -3318,15 +3318,18 @@ def simple_cross_5():
         orders.CALCULATE(order_priority)
         .WHERE((YEAR(order_date) == 1998) & (MONTH(order_date) == 1))
         .lines.WHERE(
-            (part.size == part_size)
-            & (tax == 0)
+            (tax == 0)
             & (discount == 0)
             & (ship_mode == "SHIP")
             & STARTSWITH(part.container, "LG")
         )
+        .CALCULATE(line_part_size=part.size)
     )
     best_priority = (
-        CROSS(order_info.PARTITION(name="priorities", by=order_priority))
+        CROSS(
+            order_info.PARTITION(name="priorities", by=(order_priority, line_part_size))
+        )
+        .WHERE(part_size == line_part_size)
         .CALCULATE(total_qty=KEEP_IF(SUM(lines.quantity), SUM(lines.quantity) > 0))
         .BEST(by=total_qty.DESC(), per="sizes")
     )
@@ -3376,14 +3379,12 @@ def simple_cross_7():
     return original_parts.CALCULATE(
         original_part_key,
         n_other_parts=COUNT(
-            CROSS(
-                parts.WHERE(
-                    (manufacturer == original_manufacturer)
-                    & (brand == original_brand)
-                    & (CONTAINS(name, "tomato"))
-                    & (key > original_part_key)
-                    & (ABS(retail_price - original_price) < 5.0)
-                )
+            CROSS(parts).WHERE(
+                (manufacturer == original_manufacturer)
+                & (brand == original_brand)
+                & (CONTAINS(name, "tomato"))
+                & (key > original_part_key)
+                & (ABS(retail_price - original_price) < 5.0)
             )
         ),
     ).TOP_K(5, by=[n_other_parts.DESC(), original_part_key.ASC()])
@@ -3522,9 +3523,13 @@ def simple_cross_16():
     # within 10 of the global minimum, and how many suppliers have an account
     # balance within 10 of the global maximum.
     glob1 = TPCH.CALCULATE(min_balance=MIN(customers.account_balance))
-    cust = customers.WHERE(account_balance <= (CROSS(glob1).min_balance + 10.0))
+    cust = customers.WHERE(
+        account_balance <= (CROSS(glob1).SINGULAR().min_balance + 10.0)
+    )
     glob2 = TPCH.CALCULATE(max_balance=MAX(suppliers.account_balance))
-    supp = suppliers.WHERE(account_balance >= (CROSS(glob2).max_balance - 10.0))
+    supp = suppliers.WHERE(
+        account_balance >= (CROSS(glob2).SINGULAR().max_balance - 10.0)
+    )
     return TPCH.CALCULATE(n1=COUNT(cust), n2=COUNT(supp))
 
 
@@ -3595,15 +3600,16 @@ def double_cross():
     # cumulative number of lines returned via train versus the cumulative numbe
     # of urgent orders with status F. Also return the numbers of orders/lines in
     # each week.
-    global_info = TPCH.CALCULATE(min_date=MIN(orders.order_date))
     order_week_info = (
-        global_info.orders.CALCULATE(ord_wk=DATEDIFF("week", min_date, order_date))
+        TPCH.CALCULATE(min_date=MIN(orders.order_date))
+        .orders.CALCULATE(ord_wk=DATEDIFF("week", min_date, order_date))
         .WHERE((ord_wk < 10) & (order_status == "F") & (order_priority == "1-URGENT"))
         .PARTITION(name="weeks", by=ord_wk)
         .CALCULATE(ord_wk, n_orders=COUNT(orders))
     )
     line_week_info = (
-        global_info.lines.CALCULATE(line_wk=DATEDIFF("week", min_date, receipt_date))
+        TPCH.CALCULATE(min_date_2=MIN(orders.order_date))
+        .lines.CALCULATE(line_wk=DATEDIFF("week", min_date_2, receipt_date))
         .WHERE(
             (line_wk < 10)
             & (return_flag == "R")

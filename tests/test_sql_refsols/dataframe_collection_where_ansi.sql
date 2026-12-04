@@ -1,25 +1,27 @@
-WITH _s1 AS (
+WITH _s2 AS (
   SELECT
     s_acctbal,
     s_nationkey
   FROM tpch.supplier
-), _s2 AS (
+), _s0 AS (
   SELECT
     n_nationkey,
     n_regionkey
   FROM tpch.nation
-), _s3 AS (
+), _s1 AS (
   SELECT
     r_name,
     r_regionkey
   FROM tpch.region
 ), _s5 AS (
   SELECT
-    _s2.n_nationkey,
-    _s3.r_name
+    _s1.r_name,
+    _s2.s_acctbal
   FROM _s2 AS _s2
-  JOIN _s3 AS _s3
-    ON _s2.n_regionkey = _s3.r_regionkey
+  JOIN _s0 AS _s0
+    ON _s0.n_nationkey = _s2.s_nationkey
+  JOIN _s1 AS _s1
+    ON _s0.n_regionkey = _s1.r_regionkey
 ), _s12 AS (
   SELECT DISTINCT
     _s5.r_name
@@ -29,17 +31,17 @@ WITH _s1 AS (
     ('ASIA', 4600.32),
     ('EUROPE', 6400.5),
     ('MIDDLE EAST', 8999.99)) AS thresholds_collection(region_name, min_account_balance)
-  JOIN _s1 AS _s1
-    ON _s1.s_acctbal > column2
   JOIN _s5 AS _s5
-    ON _s1.s_nationkey = _s5.n_nationkey AND _s5.r_name = column1
+    ON _s5.r_name = column1 AND _s5.s_acctbal > column2
 ), _s11 AS (
   SELECT
-    _s8.n_nationkey,
-    _s9.r_name
+    _s7.r_name,
+    _s8.s_acctbal
   FROM _s2 AS _s8
-  JOIN _s3 AS _s9
-    ON _s8.n_regionkey = _s9.r_regionkey
+  JOIN _s0 AS _s6
+    ON _s6.n_nationkey = _s8.s_nationkey
+  JOIN _s1 AS _s7
+    ON _s6.n_regionkey = _s7.r_regionkey
 ), _s13 AS (
   SELECT
     _s11.r_name,
@@ -50,10 +52,8 @@ WITH _s1 AS (
     ('ASIA', 4600.32),
     ('EUROPE', 6400.5),
     ('MIDDLE EAST', 8999.99)) AS thresholds_collection_2(region_name, min_account_balance)
-  JOIN _s1 AS _s7
-    ON _s7.s_acctbal > column2
   JOIN _s11 AS _s11
-    ON _s11.n_nationkey = _s7.s_nationkey AND _s11.r_name = column1
+    ON _s11.r_name = column1 AND _s11.s_acctbal > column2
   GROUP BY
     1
 )

@@ -1,4 +1,4 @@
-WITH _s0 AS (
+WITH _s1 AS (
   SELECT
     r_name,
     r_regionkey
@@ -15,17 +15,17 @@ WITH _s0 AS (
   FROM snowflake_sample_data.tpch_sf1.supplier AS supplier
   JOIN _s3 AS _s11
     ON _s11.n_nationkey = supplier.s_nationkey
-  JOIN _s0 AS _s13
+  JOIN _s1 AS _s13
     ON _s11.n_regionkey = _s13.r_regionkey
   WHERE
     supplier.s_acctbal < 0
 )
 SELECT
-  ANY_VALUE(_s0.r_name) AS supplier_region,
+  ANY_VALUE(region.r_name) AS supplier_region,
   ANY_VALUE(_s1.r_name) AS customer_region,
   COUNT(*) AS region_combinations
-FROM _s0 AS _s0
-CROSS JOIN _s0 AS _s1
+FROM snowflake_sample_data.tpch_sf1.region AS region
+CROSS JOIN _s1 AS _s1
 JOIN _s3 AS _s3
   ON _s1.r_regionkey = _s3.n_regionkey
 JOIN snowflake_sample_data.tpch_sf1.customer AS customer
@@ -37,7 +37,6 @@ JOIN snowflake_sample_data.tpch_sf1.lineitem AS lineitem
   AND YEAR(CAST(lineitem.l_shipdate AS TIMESTAMP)) = 1998
   AND lineitem.l_orderkey = orders.o_orderkey
 JOIN _s15 AS _s15
-  ON _s0.r_name = _s15.r_name AND _s15.s_suppkey = lineitem.l_suppkey
+  ON _s15.r_name = region.r_name AND _s15.s_suppkey = lineitem.l_suppkey
 GROUP BY
-  _s0.r_regionkey,
   _s1.r_regionkey
