@@ -66,7 +66,7 @@ from pydough.types.pydough_type import PyDoughType
 from .agg_removal import remove_redundant_aggs
 from .agg_split import split_partial_aggregates
 from .column_bubbler import bubble_column_names
-from .conversion_helpers import build_new_ref_name
+from .conversion_helpers import build_new_ref_name, deduplicate_orderings
 from .filter_pushdown import push_filters
 from .hybrid_connection import ConnectionType, HybridConnection
 from .hybrid_expressions import (
@@ -102,7 +102,6 @@ from .join_aggregate_transpose import pull_aggregates_above_joins
 from .join_key_substitution import join_key_substitution
 from .masking_shuttles import MaskLiteralComparisonShuttle
 from .merge_projects import merge_projects
-from .ordering_deduplication import deduplicate_orderings
 from .projection_pullup import pullup_projections
 from .relational_simplification import simplify_expressions
 
