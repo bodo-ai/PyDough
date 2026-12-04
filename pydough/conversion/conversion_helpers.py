@@ -3,7 +3,14 @@ This file contains helper functions used on multiple parts of the
 PyDough conversion step.
 """
 
-__all__ = ["build_new_ref_name"]
+from pydough.relational import (
+    ExpressionSortInfo,
+    Limit,
+    RelationalNode,
+    RelationalRoot,
+)
+
+__all__ = ["build_new_ref_name", "deduplicate_orderings"]
 
 
 def build_new_ref_name(name: str, idx: int) -> str:
@@ -35,3 +42,17 @@ def build_new_ref_name(name: str, idx: int) -> str:
             return f"{name[:-1]}_{idx}{quote}"
 
     return f"{name}_{idx}"
+
+
+def deduplicate_orderings(node: RelationalNode) -> None:
+    """
+    Removes repeated sort keys, in place, from the orderings of every root and
+    limit node in the tree rooted at `node`.
+
+    Args:
+        `node`: The root of the relational tree to transform.
+    """
+    if isinstance(node, (RelationalRoot, Limit)):
+        node._orderings = ExpressionSortInfo.deduplicate(node.orderings)
+    for child in node.inputs:
+        deduplicate_orderings(child)

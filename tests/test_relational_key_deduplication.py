@@ -8,8 +8,8 @@ import pytest
 
 import pydough.pydough_operators as pydop
 from pydough.configs import PyDoughSession
+from pydough.conversion.conversion_helpers import deduplicate_orderings
 from pydough.conversion.merge_projects import merge_projects
-from pydough.conversion.ordering_deduplication import deduplicate_orderings
 from pydough.conversion.relational_simplification import (
     PredicateSet,
     SimplificationShuttle,
