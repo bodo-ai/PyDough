@@ -3737,12 +3737,18 @@ def tpch_custom_test_data_dialect_replacements(
         test.test_name == "range_literal_calc_children"
         and dialect != DatabaseDialect.SQLITE
     ):
-        test.pd_function = lambda: pd.DataFrame(
-            {
-                "integer_count": [1],
-                "floating_count": [1],
-            }
+        return PyDoughPandasTest(
+            test.pydough_function,
+            test.graph_name,
+            lambda: pd.DataFrame(
+                {
+                    "integer_count": [1],
+                    "floating_count": [1],
+                }
+            ),
+            test.test_name,
         )
+
     return test
 
 
