@@ -6071,6 +6071,38 @@ from .testing_utilities import (
         ),
         pytest.param(
             PyDoughPandasTest(
+                "numbers = pydough.range_collection(\n"
+                '    "numbers",\n'
+                '    "x",\n'
+                "    9007199254740992,\n"
+                "    9007199254740994,\n"
+                ")\n"
+                "\n"
+                "integer_values = numbers.CALCULATE(\n"
+                "    v=x + 1 == 9007199254740994\n"
+                ")\n"
+                "\n"
+                "floating_values = numbers.CALCULATE(\n"
+                "    v=x + 1.0 == 9007199254740994\n"
+                ")\n"
+                "\n"
+                "result = TPCH.CALCULATE(\n"
+                "    integer_count=COUNT(integer_values.WHERE(v)),\n"
+                "    floating_count=COUNT(floating_values.WHERE(v)),\n"
+                ")\n",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "integer_count": [1],
+                        "floating_count": [0],
+                    }
+                ),
+                "range_literal_calc_children",
+            ),
+            id="range_literal_calc_children",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
                 user_range_collection_8,
                 "TPCH",
                 lambda: pd.DataFrame({"rk": [0, 1, 2, 3, 4]}),
