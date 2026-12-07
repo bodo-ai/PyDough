@@ -4357,3 +4357,43 @@ def cross_table_scan_reverse_singular():
         )
         .ORDER_BY(k.ASC())
     )
+
+
+def window_kwargs_child_reuse():
+    """
+    Regression test ensuring child collections containing window expressions
+    that differ only in keyword arguments (`n`, `default`, `n_buckets`,
+    `frame`, `cumulative`) are preserved as separate calculations, while
+    identical keyword arguments in different insertion orders still reuse the
+    same child collection.
+    """
+    prev_1 = orders.WHERE(customer_key <= 2).CALCULATE(v=PREV(key, by=key.ASC(), n=1))
+    prev_2 = orders.WHERE(customer_key <= 2).CALCULATE(v=PREV(key, by=key.ASC(), n=2))
+    prev_default = orders.WHERE(customer_key <= 2).CALCULATE(
+        v=PREV(key, by=key.ASC(), n=1, default=100)
+    )
+    prev_default_reordered = orders.WHERE(customer_key <= 2).CALCULATE(
+        v=PREV(key, by=key.ASC(), default=100, n=1)
+    )
+    pct_2 = orders.WHERE(customer_key <= 2).CALCULATE(
+        v=PERCENTILE(by=key.ASC(), n_buckets=2)
+    )
+    pct_3 = orders.WHERE(customer_key <= 2).CALCULATE(
+        v=PERCENTILE(by=key.ASC(), n_buckets=3)
+    )
+    relsum_prev = orders.WHERE(customer_key <= 2).CALCULATE(
+        v=RELSUM(key, by=key.ASC(), frame=(-1, 0))
+    )
+    relsum_cum = orders.WHERE(customer_key <= 2).CALCULATE(
+        v=RELSUM(key, by=key.ASC(), cumulative=True)
+    )
+    return TPCH.CALCULATE(
+        total_prev1=SUM(prev_1.v),
+        total_prev2=SUM(prev_2.v),
+        total_default100=SUM(prev_default.v),
+        total_default100_reordered=SUM(prev_default_reordered.v),
+        max_pct2=MAX(pct_2.v),
+        max_pct3=MAX(pct_3.v),
+        total_relsum_prev=SUM(relsum_prev.v),
+        total_relsum_cum=SUM(relsum_cum.v),
+    )
