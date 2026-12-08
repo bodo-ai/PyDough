@@ -220,6 +220,7 @@ from tests.test_pydough_functions.simple_pydough_functions import (
     window_filter_order_8,
     window_filter_order_9,
     window_filter_order_10,
+    window_kwargs_child_reuse,
     year_month_nation_orders,
     yoy_change_in_num_orders,
 )
@@ -271,6 +272,12 @@ from tests.test_pydough_functions.user_collections import (
     simple_range_4,
     simple_range_5,
     simple_range_9,
+    user_collection_distinct_name_dataframes,
+    user_collection_distinct_range_schemas,
+    user_collection_distinct_ranges_count,
+    user_collection_distinct_ranges_sum,
+    user_collection_same_name_dataframes,
+    user_collection_same_name_ranges,
     user_range_collection_1,
     user_range_collection_2,
     user_range_collection_3,
@@ -6873,6 +6880,62 @@ from .testing_utilities import (
             ),
             id="dataframe_collection_correlation",
         ),
+        # Tests for distinct user-generated collections sharing an ancestor
+        # context must not be incorrectly treated as equal/reused.
+        pytest.param(
+            PyDoughPandasTest(
+                user_collection_distinct_ranges_count,
+                "TPCH",
+                lambda: pd.DataFrame({"count_first": [3], "count_second": [4]}),
+                "user_collection_distinct_ranges_count",
+            ),
+            id="user_collection_distinct_ranges_count",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                user_collection_distinct_ranges_sum,
+                "TPCH",
+                lambda: pd.DataFrame({"sum_first": [6], "sum_second": [46]}),
+                "user_collection_distinct_ranges_sum",
+            ),
+            id="user_collection_distinct_ranges_sum",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                user_collection_same_name_ranges,
+                "TPCH",
+                lambda: pd.DataFrame({"sum_first": [6], "sum_second": [46]}),
+                "user_collection_same_name_ranges",
+            ),
+            id="user_collection_same_name_ranges",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                user_collection_distinct_range_schemas,
+                "TPCH",
+                lambda: pd.DataFrame({"sum_first": [6], "sum_second": [46]}),
+                "user_collection_distinct_range_schemas",
+            ),
+            id="user_collection_distinct_range_schemas",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                user_collection_same_name_dataframes,
+                "TPCH",
+                lambda: pd.DataFrame({"sum_first": [6], "sum_second": [60]}),
+                "user_collection_same_name_dataframes",
+            ),
+            id="user_collection_same_name_dataframes",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                user_collection_distinct_name_dataframes,
+                "TPCH",
+                lambda: pd.DataFrame({"sum_first": [6], "sum_second": [60]}),
+                "user_collection_distinct_name_dataframes",
+            ),
+            id="user_collection_distinct_name_dataframes",
+        ),
         # base case (should rewrite)
         pytest.param(
             PyDoughPandasTest(
@@ -7342,6 +7405,26 @@ from .testing_utilities import (
                 "cross_generated_collection_reverse_singular",
             ),
             id="cross_generated_collection_reverse_singular",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                window_kwargs_child_reuse,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "total_prev1": [27446089],
+                        "total_prev2": [22637897],
+                        "total_default100": [27446189],
+                        "total_default100_reordered": [27446189],
+                        "max_pct2": [2],
+                        "max_pct3": [3],
+                        "total_relsum_prev": [60025687],
+                        "total_relsum_cum": [148331483],
+                    }
+                ),
+                "window_kwargs_child_reuse",
+            ),
+            id="window_kwargs_child_reuse",
         ),
         pytest.param(
             PyDoughPandasTest(

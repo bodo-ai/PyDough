@@ -1164,3 +1164,73 @@ def dataframe_collection_bad_17():
         df_unsupported,
         ["id"],
     )
+
+
+def user_collection_distinct_ranges_count():
+    # Two range collections with different bounds: COUNT of each must be
+    # computed independently.
+    first = pydough.range_collection("first", "v", 1, 4)
+    second = pydough.range_collection("second", "v", 10, 14)
+    return TPCH.CALCULATE(
+        count_first=COUNT(first),
+        count_second=COUNT(second),
+    )
+
+
+def user_collection_distinct_ranges_sum():
+    # Two range collections with different bounds: SUM of each must be
+    # computed independently.
+    first = pydough.range_collection("first", "v", 1, 4)
+    second = pydough.range_collection("second", "v", 10, 14)
+    return TPCH.CALCULATE(
+        sum_first=SUM(first.v),
+        sum_second=SUM(second.v),
+    )
+
+
+def user_collection_same_name_ranges():
+    # Two range collections sharing the same name/column but with different
+    # bounds must still be distinguished.
+    first = pydough.range_collection("numbers", "v", 1, 4)
+    second = pydough.range_collection("numbers", "v", 10, 14)
+    return TPCH.CALCULATE(
+        sum_first=SUM(first.v),
+        sum_second=SUM(second.v),
+    )
+
+
+def user_collection_distinct_range_schemas():
+    # Two range collections with different names, column names, and bounds.
+    first = pydough.range_collection("first", "x", 1, 4)
+    second = pydough.range_collection("second", "y", 10, 14)
+    return TPCH.CALCULATE(
+        sum_first=SUM(first.x),
+        sum_second=SUM(second.y),
+    )
+
+
+def user_collection_same_name_dataframes():
+    # Two DataFrame collections sharing the same name/shape/columns but with
+    # different contents must still be distinguished.
+    first = pydough.dataframe_collection(
+        "numbers", pd.DataFrame({"v": [1, 2, 3]}), ["v"]
+    )
+    second = pydough.dataframe_collection(
+        "numbers", pd.DataFrame({"v": [10, 20, 30]}), ["v"]
+    )
+    return TPCH.CALCULATE(
+        sum_first=SUM(first.v),
+        sum_second=SUM(second.v),
+    )
+
+
+def user_collection_distinct_name_dataframes():
+    # Two DataFrame collections with different names and different contents.
+    first = pydough.dataframe_collection("first", pd.DataFrame({"v": [1, 2, 3]}), ["v"])
+    second = pydough.dataframe_collection(
+        "second", pd.DataFrame({"v": [10, 20, 30]}), ["v"]
+    )
+    return TPCH.CALCULATE(
+        sum_first=SUM(first.v),
+        sum_second=SUM(second.v),
+    )
