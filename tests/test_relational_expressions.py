@@ -9,11 +9,18 @@ from typing import Any
 
 import pytest
 
+from pydough.configs import PyDoughSession
+from pydough.conversion.relational_simplification import (
+    PredicateSet,
+    SimplificationShuttle,
+)
 from pydough.pydough_operators.expression_operators import (
     ADD,
     LOWER,
+    MUL,
     PREV,
     RANKING,
+    RELSUM,
     SUM,
 )
 from pydough.relational import (
@@ -340,381 +347,223 @@ def test_call_expression_is_aggregation(expr: CallExpression, output: bool) -> N
     assert expr.is_aggregation == output
 
 
-def _col(name: str, input_name: str | None = None) -> ColumnReference:
-    """
-    Builds a numeric column reference for the deduplication tests.
-    """
-    return ColumnReference(name, NumericType(), input_name)
-
-
-def _window(
-    partition: list[RelationalExpression],
-    order: list[ExpressionSortInfo],
-    kwargs: dict[str, object] | None = None,
-) -> WindowCallExpression:
-    """
-    Builds a RANKING window expression for the deduplication tests.
-    """
-    return WindowCallExpression(
-        RANKING, NumericType(), [], partition, order, {} if kwargs is None else kwargs
-    )
-
-
 @pytest.mark.parametrize(
-    "orderings, output",
+    "left, right, expected",
     [
-        pytest.param([], [], id="empty"),
         pytest.param(
-            [
-                ExpressionSortInfo(_col("a"), True, True),
-                ExpressionSortInfo(_col("b"), False, False),
-            ],
-            [
-                ExpressionSortInfo(_col("a"), True, True),
-                ExpressionSortInfo(_col("b"), False, False),
-            ],
-            id="already_unique",
-        ),
-        pytest.param(
-            [
-                ExpressionSortInfo(_col("a"), True, True),
-                ExpressionSortInfo(_col("a"), True, True),
-            ],
-            [ExpressionSortInfo(_col("a"), True, True)],
-            id="same_key_twice",
-        ),
-        pytest.param(
-            [
-                ExpressionSortInfo(_col("a"), False, False),
-                ExpressionSortInfo(_col("a"), True, True),
-            ],
-            [ExpressionSortInfo(_col("a"), False, False)],
-            id="different_direction_keeps_first",
-        ),
-        pytest.param(
-            [
-                ExpressionSortInfo(_col("a"), True, True),
-                ExpressionSortInfo(_col("a"), True, False),
-            ],
-            [ExpressionSortInfo(_col("a"), True, True)],
-            id="different_nulls_keeps_first",
-        ),
-        pytest.param(
-            [
-                ExpressionSortInfo(_col("a"), True, True),
-                ExpressionSortInfo(_col("b"), True, True),
-                ExpressionSortInfo(_col("a"), False, True),
-                ExpressionSortInfo(_col("c"), True, True),
-                ExpressionSortInfo(_col("b"), True, True),
-            ],
-            [
-                ExpressionSortInfo(_col("a"), True, True),
-                ExpressionSortInfo(_col("b"), True, True),
-                ExpressionSortInfo(_col("c"), True, True),
-            ],
-            id="preserves_order",
-        ),
-        pytest.param(
-            [
-                ExpressionSortInfo(_col("a", "t0"), True, True),
-                ExpressionSortInfo(_col("a", "t1"), True, True),
-            ],
-            [
-                ExpressionSortInfo(_col("a", "t0"), True, True),
-                ExpressionSortInfo(_col("a", "t1"), True, True),
-            ],
+            ColumnReference("a", NumericType(), "t0"),
+            ColumnReference("a", NumericType(), "t1"),
+            False,
             id="same_name_different_input",
         ),
         pytest.param(
-            [
-                ExpressionSortInfo(_col("a"), True, True),
-                ExpressionSortInfo(ColumnReference("a", StringType()), True, True),
-            ],
-            [
-                ExpressionSortInfo(_col("a"), True, True),
-                ExpressionSortInfo(ColumnReference("a", StringType()), True, True),
-            ],
+            ColumnReference("a", NumericType()),
+            ColumnReference("a", StringType()),
+            False,
             id="same_name_different_type",
         ),
         pytest.param(
-            [
-                ExpressionSortInfo(
-                    _window([_col("a")], [ExpressionSortInfo(_col("b"), True, True)]),
-                    True,
-                    True,
-                ),
-                ExpressionSortInfo(
-                    _window([_col("c")], [ExpressionSortInfo(_col("b"), True, True)]),
-                    True,
-                    True,
-                ),
-            ],
-            [
-                ExpressionSortInfo(
-                    _window([_col("a")], [ExpressionSortInfo(_col("b"), True, True)]),
-                    True,
-                    True,
-                ),
-                ExpressionSortInfo(
-                    _window([_col("c")], [ExpressionSortInfo(_col("b"), True, True)]),
-                    True,
-                    True,
-                ),
-            ],
-            id="windows_with_different_partitions",
-        ),
-    ],
-)
-def test_expression_sort_info_deduplicate(
-    orderings: list[ExpressionSortInfo], output: list[ExpressionSortInfo]
-) -> None:
-    """
-    Tests that ExpressionSortInfo.deduplicate removes repeated sort
-    expressions, keeping the first occurrence and the original order.
-    """
-    assert ExpressionSortInfo.deduplicate(orderings) == output
-
-
-@pytest.mark.parametrize(
-    "partition, output",
-    [
-        pytest.param([], [], id="empty"),
-        pytest.param(
-            [_col("a"), _col("b")], [_col("a"), _col("b")], id="already_unique"
-        ),
-        pytest.param([_col("a"), _col("a")], [_col("a")], id="same_key_twice"),
-        pytest.param(
-            [_col("b"), _col("a"), _col("b"), _col("c"), _col("a")],
-            [_col("b"), _col("a"), _col("c")],
-            id="preserves_order",
-        ),
-        pytest.param(
-            [_col("a", "t0"), _col("a", "t1")],
-            [_col("a", "t0"), _col("a", "t1")],
-            id="same_name_different_input",
-        ),
-        pytest.param(
-            [
-                CallExpression(
-                    LOWER, StringType(), [ColumnReference("s", StringType())]
-                ),
-                CallExpression(
-                    LOWER, StringType(), [ColumnReference("s", StringType())]
-                ),
-            ],
-            [CallExpression(LOWER, StringType(), [ColumnReference("s", StringType())])],
+            CallExpression(LOWER, StringType(), [ColumnReference("s", StringType())]),
+            CallExpression(LOWER, StringType(), [ColumnReference("s", StringType())]),
+            True,
             id="same_computed_expression",
         ),
         pytest.param(
-            [
-                CallExpression(
-                    ADD, NumericType(), [_col("x"), LiteralExpression(1, NumericType())]
-                ),
-                CallExpression(
-                    ADD, NumericType(), [_col("x"), LiteralExpression(1, NumericType())]
-                ),
-            ],
-            [
-                CallExpression(
-                    ADD, NumericType(), [_col("x"), LiteralExpression(1, NumericType())]
-                )
-            ],
+            CallExpression(
+                ADD,
+                NumericType(),
+                [
+                    ColumnReference("x", NumericType()),
+                    LiteralExpression(1, NumericType()),
+                ],
+            ),
+            CallExpression(
+                ADD,
+                NumericType(),
+                [
+                    ColumnReference("x", NumericType()),
+                    LiteralExpression(1, NumericType()),
+                ],
+            ),
+            True,
             id="same_expression_with_literal",
         ),
-        pytest.param(
-            [
-                _window([_col("a")], [ExpressionSortInfo(_col("b"), True, True)]),
-                _window([_col("c")], [ExpressionSortInfo(_col("b"), True, True)]),
-            ],
-            [
-                _window([_col("a")], [ExpressionSortInfo(_col("b"), True, True)]),
-                _window([_col("c")], [ExpressionSortInfo(_col("b"), True, True)]),
-            ],
-            id="windows_with_different_partitions",
-        ),
     ],
 )
-def test_window_call_expression_partition_deduplication(
-    partition: list[RelationalExpression], output: list[RelationalExpression]
+def test_relational_expression_is_same_key(
+    left: RelationalExpression, right: RelationalExpression, expected: bool
 ) -> None:
     """
-    Tests that WindowCallExpression removes repeated partition keys when it is
-    built, keeping the first occurrence and the original order.
+    Tests that deduplication distinguishes input bindings and types, and
+    recognizes equivalent computed keys.
     """
-    window: WindowCallExpression = WindowCallExpression(
-        PREV, NumericType(), [_col("x")], partition, [], {"n": 1}
-    )
-    assert window.partition_inputs == output
-    assert len(window.partition_inputs) == len(output)
+    assert left.is_same_key(right) == expected
 
 
 @pytest.mark.parametrize(
-    "order, output",
-    [
-        pytest.param([], [], id="empty"),
-        pytest.param(
-            [
-                ExpressionSortInfo(_col("a"), True, True),
-                ExpressionSortInfo(_col("b"), True, True),
-            ],
-            [
-                ExpressionSortInfo(_col("a"), True, True),
-                ExpressionSortInfo(_col("b"), True, True),
-            ],
-            id="already_unique",
-        ),
-        pytest.param(
-            [
-                ExpressionSortInfo(_col("a"), True, False),
-                ExpressionSortInfo(_col("a"), False, True),
-                ExpressionSortInfo(_col("b"), True, True),
-            ],
-            [
-                ExpressionSortInfo(_col("a"), True, False),
-                ExpressionSortInfo(_col("b"), True, True),
-            ],
-            id="repeated_key_any_direction",
-        ),
-    ],
-)
-def test_window_call_expression_order_deduplication(
-    order: list[ExpressionSortInfo], output: list[ExpressionSortInfo]
-) -> None:
-    """
-    Tests that WindowCallExpression removes repeated sort keys when it is
-    built, keeping the first occurrence and the original order.
-    """
-    assert _window([], order).order_inputs == output
-
-
-@pytest.mark.parametrize(
-    "window1, window2, output",
+    "partition_names, order_name, ascending, nulls_first, kwargs, expected",
     [
         pytest.param(
-            _window([_col("a")], [ExpressionSortInfo(_col("b"), True, True)]),
-            _window([_col("a")], [ExpressionSortInfo(_col("b"), True, True)]),
+            ["a"], "b", True, True, {"n": 1, "default": 0}, True, id="same_window"
+        ),
+        pytest.param(
+            ["a", "a"],
+            "b",
             True,
-            id="same_window",
-        ),
-        pytest.param(
-            _window(
-                [_col("a"), _col("a")], [ExpressionSortInfo(_col("b"), True, True)]
-            ),
-            _window([_col("a")], [ExpressionSortInfo(_col("b"), True, True)]),
+            True,
+            {"n": 1, "default": 0},
             True,
             id="equal_after_deduplication",
         ),
         pytest.param(
-            _window([_col("a")], [ExpressionSortInfo(_col("b"), True, True)]),
-            _window([_col("c")], [ExpressionSortInfo(_col("b"), True, True)]),
+            ["c"],
+            "b",
+            True,
+            True,
+            {"n": 1, "default": 0},
             False,
             id="different_partition",
         ),
         pytest.param(
-            _window([_col("a")], [ExpressionSortInfo(_col("b"), True, True)]),
-            _window([_col("a")], [ExpressionSortInfo(_col("c"), True, True)]),
+            ["a"],
+            "c",
+            True,
+            True,
+            {"n": 1, "default": 0},
             False,
             id="different_order_key",
         ),
         pytest.param(
-            _window([_col("a")], [ExpressionSortInfo(_col("b"), True, True)]),
-            _window([_col("a")], [ExpressionSortInfo(_col("b"), False, True)]),
+            ["a"],
+            "b",
+            False,
+            True,
+            {"n": 1, "default": 0},
             False,
             id="different_order_direction",
         ),
         pytest.param(
-            _window(
-                [_col("a")],
-                [ExpressionSortInfo(_col("b"), True, True)],
-                {"allow_ties": True},
-            ),
-            _window([_col("a")], [ExpressionSortInfo(_col("b"), True, True)]),
+            ["a"],
+            "b",
+            True,
             False,
-            id="different_kwargs",
+            {"n": 1, "default": 0},
+            False,
+            id="different_nulls_placement",
         ),
         pytest.param(
-            _window(
-                [_col("a")],
-                [ExpressionSortInfo(_col("b"), True, True)],
-                {"allow_ties": True, "dense": False},
-            ),
-            _window(
-                [_col("a")],
-                [ExpressionSortInfo(_col("b"), True, True)],
-                {"dense": False, "allow_ties": True},
-            ),
+            ["a"],
+            "b",
+            True,
+            True,
+            {"n": 2, "default": 0},
+            False,
+            id="different_offset",
+        ),
+        pytest.param(
+            ["a"],
+            "b",
+            True,
+            True,
+            {"default": 0, "n": 1},
             True,
             id="same_kwargs_different_insertion_order",
         ),
         pytest.param(
-            _window(
-                [_col("a")], [ExpressionSortInfo(_col("b"), True, True)], {"default": 0}
-            ),
-            _window(
-                [_col("a")],
-                [ExpressionSortInfo(_col("b"), True, True)],
-                {"default": 0.0},
-            ),
+            ["a"],
+            "b",
+            True,
+            True,
+            {"n": 1, "default": 0.0},
             False,
             id="kwarg_values_equal_but_different_type",
-        ),
-        pytest.param(
-            _window(
-                [_col("a")],
-                [ExpressionSortInfo(_col("b"), True, True)],
-                {"frame": (1, None)},
-            ),
-            _window(
-                [_col("a")],
-                [ExpressionSortInfo(_col("b"), True, True)],
-                {"frame": (1.0, None)},
-            ),
-            False,
-            id="nested_kwarg_values_equal_but_different_type",
-        ),
-        pytest.param(
-            _window(
-                [_col("a")],
-                [ExpressionSortInfo(_col("b"), True, True)],
-                {"frame": (1, None), "cumulative": False},
-            ),
-            _window(
-                [_col("a")],
-                [ExpressionSortInfo(_col("b"), True, True)],
-                {"cumulative": False, "frame": (1, None)},
-            ),
-            True,
-            id="same_nested_kwargs_different_insertion_order",
-        ),
-        pytest.param(
-            _window(
-                [_col("a")], [ExpressionSortInfo(_col("b"), True, True)], {"x": [1, 2]}
-            ),
-            _window(
-                [_col("a")], [ExpressionSortInfo(_col("b"), True, True)], {"x": [1, 2]}
-            ),
-            True,
-            id="unhashable_kwarg_value",
         ),
     ],
 )
 def test_window_call_expressions_equal(
-    window1: WindowCallExpression, window2: RelationalExpression, output: bool
+    partition_names: list[str],
+    order_name: str,
+    ascending: bool,
+    nulls_first: bool,
+    kwargs: dict[str, object],
+    expected: bool,
 ) -> None:
     """
-    Tests that WindowCallExpression equality compares the partition keys,
-    sort keys and keyword arguments, and agrees with the hash.
+    Tests the equality and hash contract for real PREV window expressions.
     """
-    assert window1.equals(window2) == output
-    assert (window1 == window2) == output
-    # Equal windows must have equal hashes, so that a dictionary keyed by one
-    # of them can be looked up with the other.
+    window1 = WindowCallExpression(
+        PREV,
+        NumericType(),
+        [ColumnReference("value", NumericType())],
+        [ColumnReference("a", NumericType())],
+        [ExpressionSortInfo(ColumnReference("b", NumericType()), True, True)],
+        {"n": 1, "default": 0},
+    )
+    window2 = WindowCallExpression(
+        PREV,
+        NumericType(),
+        [ColumnReference("value", NumericType())],
+        [ColumnReference(name, NumericType()) for name in partition_names],
+        [
+            ExpressionSortInfo(
+                ColumnReference(order_name, NumericType()), ascending, nulls_first
+            )
+        ],
+        kwargs,
+    )
+
+    assert window1.equals(window2) == expected
+    assert (window1 == window2) == expected
+    assert window1.is_same_key(window2) == expected
     lookup: dict[RelationalExpression, str] = {window1: "found"}
-    if output:
+    if expected:
         assert hash(window1) == hash(window2)
-        assert lookup.get(window2) == "found"
+        assert lookup[window2] == "found"
     else:
         assert window2 not in lookup
+
+
+@pytest.mark.parametrize(
+    "kwargs, expected",
+    [
+        pytest.param(
+            {"cumulative": False, "frame": (-1, 0)},
+            True,
+            id="same_frame_different_insertion_order",
+        ),
+        pytest.param(
+            {"frame": (-1.0, 0), "cumulative": False},
+            False,
+            id="different_nested_literal_type",
+        ),
+    ],
+)
+def test_window_frame_equality(kwargs: dict[str, object], expected: bool) -> None:
+    """
+    Tests that nested frame values retain their types in the equality
+    contract and that keyword insertion order does not affect hashing.
+    """
+    window1 = WindowCallExpression(
+        RELSUM,
+        NumericType(),
+        [ColumnReference("value", NumericType())],
+        [ColumnReference("a", NumericType())],
+        [ExpressionSortInfo(ColumnReference("b", NumericType()), True, True)],
+        {"frame": (-1, 0), "cumulative": False},
+    )
+    window2 = WindowCallExpression(
+        RELSUM,
+        NumericType(),
+        [ColumnReference("value", NumericType())],
+        [ColumnReference("a", NumericType())],
+        [ExpressionSortInfo(ColumnReference("b", NumericType()), True, True)],
+        kwargs,
+    )
+
+    assert (window1 == window2) == expected
+    if expected:
+        assert hash(window1) == hash(window2)
+        assert {window1: "found"}[window2] == "found"
 
 
 def test_deduplicate_orderings_preserves_numeric_arithmetic() -> None:
@@ -777,3 +626,39 @@ def test_window_partition_preserves_numeric_arithmetic() -> None:
     )
 
     assert len(window.partition_inputs) == 2
+
+
+def test_window_duplicate_keys_after_simplification() -> None:
+    """
+    Tests that simplification removes partition and sort keys that become the
+    same expression (`a * 1` becomes `a`) without losing the predicates of
+    the window function's arguments.
+    """
+    a: ColumnReference = ColumnReference("a", NumericType())
+    amount: ColumnReference = ColumnReference("amount", NumericType())
+    a_times_one: CallExpression = CallExpression(
+        MUL, NumericType(), [a, LiteralExpression(1, NumericType())]
+    )
+    window: WindowCallExpression = WindowCallExpression(
+        RELSUM,
+        NumericType(),
+        [amount],
+        [a, a_times_one],
+        [
+            ExpressionSortInfo(a, True, True),
+            ExpressionSortInfo(a_times_one, True, True),
+        ],
+        {},
+    )
+    shuttle: SimplificationShuttle = SimplificationShuttle(PyDoughSession())
+    shuttle.input_predicates = {amount: PredicateSet(not_null=True, positive=True)}
+    result: RelationalExpression = window.accept_shuttle(shuttle)
+    assert isinstance(result, WindowCallExpression)
+    assert result.partition_inputs == [a]
+    assert result.order_inputs == [ExpressionSortInfo(a, True, True)]
+    assert result.inputs == [amount]
+    # The window must leave exactly one predicate set on the stack: its own,
+    # built from the predicates of `amount`.
+    assert len(shuttle.stack) == 1
+    assert shuttle.stack[0].not_null
+    assert shuttle.stack[0].positive

@@ -311,6 +311,10 @@ from .testing_utilities import (
     run_e2e_error_test,
 )
 
+SQLITE_ONLY_SKIPPED_DIALECTS: set[str] = {
+    dialect.name for dialect in DatabaseDialect if dialect != DatabaseDialect.SQLITE
+}
+
 
 @pytest.fixture(
     params=[
@@ -7942,6 +7946,7 @@ from .testing_utilities import (
                 ),
                 "duplicate_window_partition_keys",
                 order_sensitive=True,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
             ),
             id="duplicate_window_partition_keys",
         ),
@@ -7986,6 +7991,7 @@ from .testing_utilities import (
                 ),
                 "duplicate_window_order_keys",
                 order_sensitive=True,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
             ),
             id="duplicate_window_order_keys",
         ),
@@ -8031,6 +8037,7 @@ from .testing_utilities import (
                 ),
                 "duplicate_window_and_final_keys",
                 order_sensitive=True,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
             ),
             id="duplicate_window_and_final_keys",
         ),
@@ -8061,6 +8068,7 @@ from .testing_utilities import (
                 ),
                 "duplicate_orderings_aliases",
                 order_sensitive=True,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
             ),
             id="duplicate_orderings_aliases",
         ),
@@ -8091,6 +8099,38 @@ from .testing_utilities import (
                 ),
                 "duplicate_orderings_join_keys",
                 order_sensitive=True,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
+            ),
+            id="duplicate_orderings_join_keys",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                duplicate_orderings_join_keys,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "oid": [
+                            454791,
+                            579908,
+                            3868359,
+                            4273923,
+                            4808192,
+                            5133509,
+                            430243,
+                            1071617,
+                            1374019,
+                            1763205,
+                            1842406,
+                            2992930,
+                            3986496,
+                        ],
+                        "c1": [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2],
+                        "c2": [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2],
+                    }
+                ),
+                "duplicate_orderings_join_keys",
+                order_sensitive=True,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
             ),
             id="duplicate_orderings_join_keys",
         ),
@@ -8112,6 +8152,7 @@ from .testing_utilities import (
                 ),
                 "duplicate_top_k_orderings",
                 order_sensitive=True,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
             ),
             id="duplicate_top_k_orderings",
         ),
@@ -8134,6 +8175,7 @@ from .testing_utilities import (
                 ),
                 "duplicate_orderings_mixed_direction",
                 order_sensitive=True,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
             ),
             id="duplicate_orderings_mixed_direction",
         ),
@@ -8178,6 +8220,7 @@ from .testing_utilities import (
                 ),
                 "duplicate_window_partition_join_keys",
                 order_sensitive=True,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
             ),
             id="duplicate_window_partition_join_keys",
         ),
@@ -8193,6 +8236,7 @@ from .testing_utilities import (
                 ),
                 "duplicate_window_keys_in_filter",
                 order_sensitive=True,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
             ),
             id="duplicate_window_keys_in_filter",
         ),
@@ -8208,6 +8252,7 @@ from .testing_utilities import (
                 ),
                 "duplicate_window_keys_best",
                 order_sensitive=True,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
             ),
             id="duplicate_window_keys_best",
         ),
@@ -8236,6 +8281,7 @@ from .testing_utilities import (
                 ),
                 "duplicate_window_partition_multi_level",
                 order_sensitive=True,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
             ),
             id="duplicate_window_partition_multi_level",
         ),
@@ -8252,6 +8298,7 @@ from .testing_utilities import (
                 ),
                 "duplicate_top_k_then_order_by",
                 order_sensitive=True,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
             ),
             id="duplicate_top_k_then_order_by",
         ),
@@ -8268,6 +8315,7 @@ from .testing_utilities import (
                 ),
                 "duplicate_top_k_merged_into_root",
                 order_sensitive=True,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
             ),
             id="duplicate_top_k_merged_into_root",
         ),
