@@ -1,0 +1,6 @@
+ROOT(columns=[('sum_first', DEFAULT_TO(sum_v, 0:numeric)), ('sum_second', DEFAULT_TO(agg_1, 0:numeric))], orderings=[])
+ JOIN(condition=True:bool, type=INNER, cardinality=PLURAL_ACCESS, reverse_cardinality=PLURAL_ACCESS, columns={'agg_1': t1.sum_v, 'sum_v': t0.sum_v})
+  AGGREGATE(keys={}, aggregations={'sum_v': SUM(v)})
+   GENERATED_TABLE(DataframeCollection(name='first', shape=(3, 1), columns=['v']))
+  AGGREGATE(keys={}, aggregations={'sum_v': SUM(v)})
+   GENERATED_TABLE(DataframeCollection(name='second', shape=(3, 1), columns=['v']))
