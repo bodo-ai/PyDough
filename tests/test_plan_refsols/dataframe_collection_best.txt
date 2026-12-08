@@ -4,4 +4,4 @@ ROOT(columns=[('name', c_name), ('order_key', o_orderkey), ('order_priority', o_
   FILTER(condition=1:numeric == RANKING(args=[], partition=[o_orderkey], order=[(o_totalprice + (o_totalprice * tax_rate)):asc_last], allow_ties=False), columns={'o_custkey': o_custkey, 'o_orderkey': o_orderkey, 'o_orderpriority': o_orderpriority, 'o_totalprice': o_totalprice, 'tax_rate': tax_rate})
    JOIN(condition=t0.o_orderpriority == t1.priority_lvl, type=INNER, cardinality=PLURAL_FILTER, reverse_cardinality=PLURAL_FILTER, columns={'o_custkey': t0.o_custkey, 'o_orderkey': t0.o_orderkey, 'o_orderpriority': t0.o_orderpriority, 'o_totalprice': t0.o_totalprice, 'tax_rate': t1.tax_rate})
     SCAN(table=tpch.ORDERS, columns={'o_custkey': o_custkey, 'o_orderkey': o_orderkey, 'o_orderpriority': o_orderpriority, 'o_totalprice': o_totalprice})
-    GENERATED_TABLE(DataframeCollection(name='priority_taxes', shape=(4, 2), columns=['priority_lvl', 'tax_rate']))
+    GENERATED_TABLE(DataframeCollection(name='priority_taxes', shape=(4, 2), columns=['priority_lvl', 'tax_rate'], content_hash=632a9c4b4fcd51cd))
