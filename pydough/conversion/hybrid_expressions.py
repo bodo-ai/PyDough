@@ -597,10 +597,8 @@ class HybridWindowExpr(HybridExpr):
             f", partition=[{', '.join([str(arg) for arg in self.partition_args])}]"
         )
         args_str += f", order=[{', '.join([str(arg) for arg in self.order_args])}]"
-        if "allow_ties" in self.kwargs:
-            args_str += f", allow_ties={self.kwargs['allow_ties']}"
-            if "dense" in self.kwargs:
-                args_str += f", dense={self.kwargs['dense']}"
+        for kwarg, val in sorted(self.kwargs.items()):
+            args_str += f", {kwarg}={val!r}"
         return f"{self.window_func.function_name}({args_str})"
 
     def apply_renamings(self, renamings: dict[str, str]) -> "HybridExpr":
