@@ -1210,7 +1210,7 @@ def user_collection_distinct_range_schemas():
 
 
 def user_collection_distinct_name_dataframes():
-    # Two DataFrame collections with different names but different contents.
+    # Two DataFrame collections with different names and different contents.
     first = pydough.dataframe_collection("first", pd.DataFrame({"v": [1, 2, 3]}), ["v"])
     second = pydough.dataframe_collection(
         "second", pd.DataFrame({"v": [10, 20, 30]}), ["v"]
