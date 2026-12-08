@@ -272,6 +272,11 @@ from tests.test_pydough_functions.user_collections import (
     simple_range_4,
     simple_range_5,
     simple_range_9,
+    user_collection_distinct_name_dataframes,
+    user_collection_distinct_range_schemas,
+    user_collection_distinct_ranges_count,
+    user_collection_distinct_ranges_sum,
+    user_collection_same_name_ranges,
     user_range_collection_1,
     user_range_collection_2,
     user_range_collection_3,
@@ -6786,6 +6791,53 @@ from .testing_utilities import (
                 "dataframe_collection_correlation",
             ),
             id="dataframe_collection_correlation",
+        ),
+        # Tests for distinct user-generated collections sharing an ancestor
+        # context must not be incorrectly treated as equal/reused.
+        pytest.param(
+            PyDoughPandasTest(
+                user_collection_distinct_ranges_count,
+                "TPCH",
+                lambda: pd.DataFrame({"count_first": [3], "count_second": [4]}),
+                "user_collection_distinct_ranges_count",
+            ),
+            id="user_collection_distinct_ranges_count",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                user_collection_distinct_ranges_sum,
+                "TPCH",
+                lambda: pd.DataFrame({"sum_first": [6], "sum_second": [46]}),
+                "user_collection_distinct_ranges_sum",
+            ),
+            id="user_collection_distinct_ranges_sum",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                user_collection_same_name_ranges,
+                "TPCH",
+                lambda: pd.DataFrame({"sum_first": [6], "sum_second": [46]}),
+                "user_collection_same_name_ranges",
+            ),
+            id="user_collection_same_name_ranges",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                user_collection_distinct_range_schemas,
+                "TPCH",
+                lambda: pd.DataFrame({"sum_first": [6], "sum_second": [46]}),
+                "user_collection_distinct_range_schemas",
+            ),
+            id="user_collection_distinct_range_schemas",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                user_collection_distinct_name_dataframes,
+                "TPCH",
+                lambda: pd.DataFrame({"sum_first": [6], "sum_second": [60]}),
+                "user_collection_distinct_name_dataframes",
+            ),
+            id="user_collection_distinct_name_dataframes",
         ),
         # base case (should rewrite)
         pytest.param(
