@@ -4439,6 +4439,93 @@ from .testing_utilities import (
         ),
         pytest.param(
             PyDoughPandasTest(
+                "orders_1995 = orders.WHERE(YEAR(order_date) == 1995)\n"
+                "orders_1996 = orders.WHERE(YEAR(order_date) == 1996)\n"
+                "\n"
+                "calc_1995 = customers.CALCULATE(\n"
+                "    v=SUM(orders_1995.total_price)\n"
+                ")\n"
+                "calc_1996 = customers.CALCULATE(\n"
+                "    v=SUM(orders_1996.total_price)\n"
+                ")\n"
+                "\n"
+                "result = TPCH.CALCULATE(\n"
+                "    total_1995=SUM(calc_1995.v),\n"
+                "    total_1996=SUM(calc_1996.v),\n"
+                ")\n",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "total_1995": [34546133183.599998],
+                        "total_1996": [34609364760.86],
+                    }
+                ),
+                "child_ref_equality_calculate",
+            ),
+            id="child_ref_equality_calculate",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "orders_1995 = orders.WHERE(YEAR(order_date) == 1995)\n"
+                "orders_1996 = orders.WHERE(YEAR(order_date) == 1996)\n"
+                "\n"
+                "customers_1995 = customers.WHERE(\n"
+                "    SUM(orders_1995.total_price) > 100000\n"
+                ")\n"
+                "customers_1996 = customers.WHERE(\n"
+                "    SUM(orders_1996.total_price) > 100000\n"
+                ")\n"
+                "result = TPCH.CALCULATE(\n"
+                "    count_1995=COUNT(customers_1995),\n"
+                "    count_1996=COUNT(customers_1996),\n"
+                ")\n",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "count_1995": [77597.0],
+                        "count_1996": [77765.0],
+                    }
+                ),
+                "child_ref_equality_where",
+            ),
+            id="child_ref_equality_where",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "orders_1995 = orders.WHERE(YEAR(order_date) == 1995)\n"
+                "orders_1996 = orders.WHERE(YEAR(order_date) == 1996)\n"
+                "\n"
+                "top_1995 = customers.TOP_K(\n"
+                "    1,\n"
+                "    by=(\n"
+                "        SUM(orders_1995.total_price).DESC(),\n"
+                "        key.ASC(),\n"
+                "    )\n"
+                ")\n"
+                "top_1996 = customers.TOP_K(\n"
+                "    1,\n"
+                "    by=(\n"
+                "        SUM(orders_1996.total_price).DESC(),\n"
+                "        key.ASC(),\n"
+                "    )\n"
+                ")\n"
+                "result = TPCH.CALCULATE(\n"
+                "    customer_1995=MAX(top_1995.key),\n"
+                "    customer_1996=MAX(top_1996.key),\n"
+                ")\n",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "customer_1995": [92734.0],
+                        "customer_1996": [43645.0],
+                    }
+                ),
+                "child_ref_equality_top_k",
+            ),
+            id="child_ref_equality_top_k",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
                 "result = regions.CALCULATE(region_name=name, nation_names=LISTOF(nations.name)).ORDER_BY(region_name)",
                 "TPCH",
                 lambda: pd.DataFrame(
