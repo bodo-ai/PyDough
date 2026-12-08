@@ -1384,7 +1384,7 @@ Call pydough.explain(collection, verbose=True) for more details.
                 """
 PyDough collection representing the following logic:
   ──┬─ TPCH
-    └─── DataframeCollection(name='df_coll', shape=(1, 1), columns=['id'])
+    └─── DataframeCollection(name='df_coll', shape=(1, 1), columns=['id'], content_hash=e8ea91f4e63ed6a4)
 
 This node accesses user-generated collection 'df_coll'.
 Columns: id
