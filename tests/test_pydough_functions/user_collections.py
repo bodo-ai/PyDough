@@ -1209,6 +1209,21 @@ def user_collection_distinct_range_schemas():
     )
 
 
+def user_collection_same_name_dataframes():
+    # Two DataFrame collections sharing the same name/shape/columns but with
+    # different contents must still be distinguished.
+    first = pydough.dataframe_collection(
+        "numbers", pd.DataFrame({"v": [1, 2, 3]}), ["v"]
+    )
+    second = pydough.dataframe_collection(
+        "numbers", pd.DataFrame({"v": [10, 20, 30]}), ["v"]
+    )
+    return TPCH.CALCULATE(
+        sum_first=SUM(first.v),
+        sum_second=SUM(second.v),
+    )
+
+
 def user_collection_distinct_name_dataframes():
     # Two DataFrame collections with different names and different contents.
     first = pydough.dataframe_collection("first", pd.DataFrame({"v": [1, 2, 3]}), ["v"])

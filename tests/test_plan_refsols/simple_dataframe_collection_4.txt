@@ -1,2 +1,2 @@
 ROOT(columns=[('user_id', user_id), ('country', country)], orderings=[])
- GENERATED_TABLE(DataframeCollection(name='users', shape=(4, 2), columns=['user_id', 'country']))
+ GENERATED_TABLE(DataframeCollection(name='users', shape=(4, 2), columns=['user_id', 'country'], content_hash=f1bc7b2c5250aa2a))

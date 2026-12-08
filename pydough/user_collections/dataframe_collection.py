@@ -27,6 +27,8 @@ Pandas supported datatypes:
 Mixed types columns are NOT supported.
 """
 
+import hashlib
+
 import pandas as pd
 import pyarrow as pa
 import pyarrow.types as pa_types
@@ -96,11 +98,23 @@ class DataframeGeneratedCollection(PyDoughUserGeneratedCollection):
 
     def to_string(self) -> str:
         """Return a string representation of the dataframe collection."""
+        # Include a hash of the DataFrame's contents and unique column names
+        # so that two collections with the same name/shape/columns but
+        # different data or uniqueness metadata (and therefore unequal per
+        # `equals`) do not produce identical representations, which are
+        # relied on elsewhere (e.g. Hybrid tree deduplication) to decide
+        # whether two collections are the same (see GH #647, GH #648).
+        content_hash = hashlib.sha256(
+            (
+                self.dataframe.to_csv(index=False) + repr(self.unique_column_names)
+            ).encode()
+        ).hexdigest()[:16]
         return (
             f"DataframeCollection("
             f"name={self.name!r}, "
             f"shape={self.dataframe.shape}, "
-            f"columns={list(self.dataframe.columns)!r}"
+            f"columns={list(self.dataframe.columns)!r}, "
+            f"content_hash={content_hash}"
             f")"
         )
 

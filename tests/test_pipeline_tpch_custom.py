@@ -276,6 +276,7 @@ from tests.test_pydough_functions.user_collections import (
     user_collection_distinct_range_schemas,
     user_collection_distinct_ranges_count,
     user_collection_distinct_ranges_sum,
+    user_collection_same_name_dataframes,
     user_collection_same_name_ranges,
     user_range_collection_1,
     user_range_collection_2,
@@ -6861,6 +6862,15 @@ from .testing_utilities import (
                 "user_collection_distinct_range_schemas",
             ),
             id="user_collection_distinct_range_schemas",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                user_collection_same_name_dataframes,
+                "TPCH",
+                lambda: pd.DataFrame({"sum_first": [6], "sum_second": [60]}),
+                "user_collection_same_name_dataframes",
+            ),
+            id="user_collection_same_name_dataframes",
         ),
         pytest.param(
             PyDoughPandasTest(
