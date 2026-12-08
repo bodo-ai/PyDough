@@ -33,7 +33,7 @@ jobs:
         run: |
           uv build
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: pydough-wheel
           path: ./dist/*.whl
@@ -48,11 +48,12 @@ jobs:
         python_version: ["3.11", "3.12", "3.13"]
 
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         id: download-artifact
         with:
           pattern: pydough-wheel*
-          path: .
+          path: ./dist
+          merge-multiple: true
 
       - uses: actions/setup-python@v7
         with:
@@ -61,7 +62,7 @@ jobs:
       - name: Install
         run: |
           # Install pydough from the local wheel
-          pip install pydough --find-links "$(find . -name "pydough-wheel*" -print)" --no-index --no-deps
+          pip install pydough --find-links ./dist --no-index --no-deps
           # Install dependencies from pypi
           pip install pydough
       - name: Test Import
@@ -79,7 +80,7 @@ jobs:
 
     if: github.event_name == 'release' && github.event.action == 'published'
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: pydough-wheel*
           path: dist
