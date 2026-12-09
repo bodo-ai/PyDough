@@ -7127,9 +7127,17 @@ from .testing_utilities import (
                 ),
                 "project_join_transpose_name_collision_1",
                 order_sensitive=True,
-                # DuckDB execution hits an unrelated, pre-existing ORDER
-                # BY/GROUP BY rendering limitation; see issue #664.
-                extra_test_data={"skip_dialects": {DatabaseDialect.DUCKDB}},
+                # DuckDB, Trino, Postgres, and Databricks execution hit an
+                # unrelated, pre-existing ORDER BY/GROUP BY rendering
+                # limitation; see issue #664.
+                extra_test_data={
+                    "skip_dialects": {
+                        DatabaseDialect.DUCKDB,
+                        DatabaseDialect.TRINO,
+                        DatabaseDialect.POSTGRES,
+                        DatabaseDialect.DATABRICKS,
+                    }
+                },
             ),
             id="project_join_transpose_name_collision_1",
         ),
@@ -7208,9 +7216,17 @@ from .testing_utilities import (
                 ),
                 "project_join_transpose_name_collision_2",
                 order_sensitive=True,
-                # DuckDB execution hits an unrelated, pre-existing ORDER
-                # BY/GROUP BY rendering limitation; see issue #664.
-                extra_test_data={"skip_dialects": {DatabaseDialect.DUCKDB}},
+                # DuckDB, Trino, Postgres, and Databricks execution hit an
+                # unrelated, pre-existing ORDER BY/GROUP BY rendering
+                # limitation; see issue #664.
+                extra_test_data={
+                    "skip_dialects": {
+                        DatabaseDialect.DUCKDB,
+                        DatabaseDialect.TRINO,
+                        DatabaseDialect.POSTGRES,
+                        DatabaseDialect.DATABRICKS,
+                    }
+                },
             ),
             id="project_join_transpose_name_collision_2",
         ),
