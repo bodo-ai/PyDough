@@ -1,0 +1,8 @@
+ROOT(columns=[('integer_count', agg_1), ('floating_count', n_rows)], orderings=[])
+ JOIN(condition=True:bool, type=INNER, cardinality=PLURAL_ACCESS, reverse_cardinality=PLURAL_ACCESS, columns={'agg_1': t0.n_rows, 'n_rows': t1.n_rows})
+  AGGREGATE(keys={}, aggregations={'n_rows': COUNT()})
+   FILTER(condition=(x + 1:numeric) == 9007199254740994:numeric, columns={})
+    GENERATED_TABLE(RangeCollection('numbers', x=range(9007199254740992, 9007199254740994)))
+  AGGREGATE(keys={}, aggregations={'n_rows': COUNT()})
+   FILTER(condition=(x + 1.0:numeric) == 9007199254740994:numeric, columns={})
+    GENERATED_TABLE(RangeCollection('numbers', x=range(9007199254740992, 9007199254740994)))

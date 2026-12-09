@@ -1,0 +1,26 @@
+WITH "_s0" AS (
+  SELECT
+    COUNT(*) AS N_ROWS
+  FROM (VALUES
+    (9007199254740992),
+    (9007199254740993)) AS NUMBERS(X)
+  WHERE
+    (
+      NUMBERS.X + 1
+    ) = 9007199254740994
+), "_s1" AS (
+  SELECT
+    COUNT(*) AS N_ROWS
+  FROM (VALUES
+    (9007199254740992),
+    (9007199254740993)) AS NUMBERS_2(X)
+  WHERE
+    (
+      NUMBERS_2.X + 1.0
+    ) = 9007199254740994
+)
+SELECT
+  "_s0".N_ROWS AS integer_count,
+  "_s1".N_ROWS AS floating_count
+FROM "_s0" "_s0"
+CROSS JOIN "_s1" "_s1"
