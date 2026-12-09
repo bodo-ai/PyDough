@@ -220,6 +220,7 @@ from tests.test_pydough_functions.simple_pydough_functions import (
     window_filter_order_8,
     window_filter_order_9,
     window_filter_order_10,
+    window_kwargs_child_reuse,
     year_month_nation_orders,
     yoy_change_in_num_orders,
 )
@@ -271,6 +272,12 @@ from tests.test_pydough_functions.user_collections import (
     simple_range_4,
     simple_range_5,
     simple_range_9,
+    user_collection_distinct_name_dataframes,
+    user_collection_distinct_range_schemas,
+    user_collection_distinct_ranges_count,
+    user_collection_distinct_ranges_sum,
+    user_collection_same_name_dataframes,
+    user_collection_same_name_ranges,
     user_range_collection_1,
     user_range_collection_2,
     user_range_collection_3,
@@ -4439,6 +4446,93 @@ from .testing_utilities import (
         ),
         pytest.param(
             PyDoughPandasTest(
+                "orders_1995 = orders.WHERE(YEAR(order_date) == 1995)\n"
+                "orders_1996 = orders.WHERE(YEAR(order_date) == 1996)\n"
+                "\n"
+                "calc_1995 = customers.CALCULATE(\n"
+                "    v=SUM(orders_1995.total_price)\n"
+                ")\n"
+                "calc_1996 = customers.CALCULATE(\n"
+                "    v=SUM(orders_1996.total_price)\n"
+                ")\n"
+                "\n"
+                "result = TPCH.CALCULATE(\n"
+                "    total_1995=SUM(calc_1995.v),\n"
+                "    total_1996=SUM(calc_1996.v),\n"
+                ")\n",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "total_1995": [34546133183.599998],
+                        "total_1996": [34609364760.86],
+                    }
+                ),
+                "child_ref_equality_calculate",
+            ),
+            id="child_ref_equality_calculate",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "orders_1995 = orders.WHERE(YEAR(order_date) == 1995)\n"
+                "orders_1996 = orders.WHERE(YEAR(order_date) == 1996)\n"
+                "\n"
+                "customers_1995 = customers.WHERE(\n"
+                "    SUM(orders_1995.total_price) > 100000\n"
+                ")\n"
+                "customers_1996 = customers.WHERE(\n"
+                "    SUM(orders_1996.total_price) > 100000\n"
+                ")\n"
+                "result = TPCH.CALCULATE(\n"
+                "    count_1995=COUNT(customers_1995),\n"
+                "    count_1996=COUNT(customers_1996),\n"
+                ")\n",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "count_1995": [77597.0],
+                        "count_1996": [77765.0],
+                    }
+                ),
+                "child_ref_equality_where",
+            ),
+            id="child_ref_equality_where",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "orders_1995 = orders.WHERE(YEAR(order_date) == 1995)\n"
+                "orders_1996 = orders.WHERE(YEAR(order_date) == 1996)\n"
+                "\n"
+                "top_1995 = customers.TOP_K(\n"
+                "    1,\n"
+                "    by=(\n"
+                "        SUM(orders_1995.total_price).DESC(),\n"
+                "        key.ASC(),\n"
+                "    )\n"
+                ")\n"
+                "top_1996 = customers.TOP_K(\n"
+                "    1,\n"
+                "    by=(\n"
+                "        SUM(orders_1996.total_price).DESC(),\n"
+                "        key.ASC(),\n"
+                "    )\n"
+                ")\n"
+                "result = TPCH.CALCULATE(\n"
+                "    customer_1995=MAX(top_1995.key),\n"
+                "    customer_1996=MAX(top_1996.key),\n"
+                ")\n",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "customer_1995": [92734.0],
+                        "customer_1996": [43645.0],
+                    }
+                ),
+                "child_ref_equality_top_k",
+            ),
+            id="child_ref_equality_top_k",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
                 "result = regions.CALCULATE(region_name=name, nation_names=LISTOF(nations.name)).ORDER_BY(region_name)",
                 "TPCH",
                 lambda: pd.DataFrame(
@@ -6071,6 +6165,38 @@ from .testing_utilities import (
         ),
         pytest.param(
             PyDoughPandasTest(
+                "numbers = pydough.range_collection(\n"
+                '    "numbers",\n'
+                '    "x",\n'
+                "    9007199254740992,\n"
+                "    9007199254740994,\n"
+                ")\n"
+                "\n"
+                "integer_values = numbers.CALCULATE(\n"
+                "    v=x + 1 == 9007199254740994\n"
+                ")\n"
+                "\n"
+                "floating_values = numbers.CALCULATE(\n"
+                "    v=x + 1.0 == 9007199254740994\n"
+                ")\n"
+                "\n"
+                "result = TPCH.CALCULATE(\n"
+                "    integer_count=COUNT(integer_values.WHERE(v)),\n"
+                "    floating_count=COUNT(floating_values.WHERE(v)),\n"
+                ")\n",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "integer_count": [1],
+                        "floating_count": [0],
+                    }
+                ),
+                "range_literal_calc_children",
+            ),
+            id="range_literal_calc_children",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
                 user_range_collection_8,
                 "TPCH",
                 lambda: pd.DataFrame({"rk": [0, 1, 2, 3, 4]}),
@@ -6786,6 +6912,62 @@ from .testing_utilities import (
             ),
             id="dataframe_collection_correlation",
         ),
+        # Tests for distinct user-generated collections sharing an ancestor
+        # context must not be incorrectly treated as equal/reused.
+        pytest.param(
+            PyDoughPandasTest(
+                user_collection_distinct_ranges_count,
+                "TPCH",
+                lambda: pd.DataFrame({"count_first": [3], "count_second": [4]}),
+                "user_collection_distinct_ranges_count",
+            ),
+            id="user_collection_distinct_ranges_count",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                user_collection_distinct_ranges_sum,
+                "TPCH",
+                lambda: pd.DataFrame({"sum_first": [6], "sum_second": [46]}),
+                "user_collection_distinct_ranges_sum",
+            ),
+            id="user_collection_distinct_ranges_sum",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                user_collection_same_name_ranges,
+                "TPCH",
+                lambda: pd.DataFrame({"sum_first": [6], "sum_second": [46]}),
+                "user_collection_same_name_ranges",
+            ),
+            id="user_collection_same_name_ranges",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                user_collection_distinct_range_schemas,
+                "TPCH",
+                lambda: pd.DataFrame({"sum_first": [6], "sum_second": [46]}),
+                "user_collection_distinct_range_schemas",
+            ),
+            id="user_collection_distinct_range_schemas",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                user_collection_same_name_dataframes,
+                "TPCH",
+                lambda: pd.DataFrame({"sum_first": [6], "sum_second": [60]}),
+                "user_collection_same_name_dataframes",
+            ),
+            id="user_collection_same_name_dataframes",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                user_collection_distinct_name_dataframes,
+                "TPCH",
+                lambda: pd.DataFrame({"sum_first": [6], "sum_second": [60]}),
+                "user_collection_distinct_name_dataframes",
+            ),
+            id="user_collection_distinct_name_dataframes",
+        ),
         # base case (should rewrite)
         pytest.param(
             PyDoughPandasTest(
@@ -7255,6 +7437,26 @@ from .testing_utilities import (
                 "cross_generated_collection_reverse_singular",
             ),
             id="cross_generated_collection_reverse_singular",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                window_kwargs_child_reuse,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "total_prev1": [27446089],
+                        "total_prev2": [22637897],
+                        "total_default100": [27446189],
+                        "total_default100_reordered": [27446189],
+                        "max_pct2": [2],
+                        "max_pct3": [3],
+                        "total_relsum_prev": [60025687],
+                        "total_relsum_cum": [148331483],
+                    }
+                ),
+                "window_kwargs_child_reuse",
+            ),
+            id="window_kwargs_child_reuse",
         ),
         pytest.param(
             PyDoughPandasTest(
