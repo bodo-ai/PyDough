@@ -28,6 +28,7 @@ from sqlglot.expressions import (
     Alias,
     And,
     Column,
+    Identifier,
     Join,
     Lateral,
     Select,
@@ -213,6 +214,10 @@ def apply_sqlglot_optimizer(
     # Converts a sql expression into a standard form.
     glot_expr = canonicalize(glot_expr, dialect=dialect)
 
+    # Collapse complex ORDER BY keys that match a SELECT entry into a
+    # positional reference before `simplify()` runs (see issue #664).
+    protect_complex_order_by_keys(glot_expr)
+
     # Rewrite sqlglot AST to simplify expressions.
     glot_expr = simplify(glot_expr, dialect=dialect)
 
@@ -293,6 +298,39 @@ def collapse_qualify_aggregates(glot_expr: SQLGlotExpression) -> None:
                 "projection in SELECT to collapse to."
             )
             agg.replace(sqlglot_expressions.column(alias))
+
+
+def protect_complex_order_by_keys(glot_expr: SQLGlotExpression) -> None:
+    """
+    Replaces a non-trivial ORDER BY key (e.g. a CASE/CONCAT_WS expression,
+    not a bare column or COLLATE-wrapped column) with a positional reference
+    when it matches one of its scope's SELECT expressions.
+
+    Runs before `simplify()`, since `simplify()` can simplify identical
+    SELECT/ORDER BY copies differently and break the later, equality-based
+    `replace_keys_with_indices` match (see issue #664).
+
+    Args:
+        `glot_expr`: The SQLGlot AST to transform.
+    """
+    assert isinstance(glot_expr, Select)
+    for scope in traverse_scope(glot_expr):
+        expression = scope.expression
+        order = expression.args.get("order")
+        if order is None:
+            continue
+        expressions: list[SQLGlotExpression] = [
+            expr.this if isinstance(expr, Alias) else expr
+            for expr in expression.expressions
+        ]
+        for order_expr in order.expressions:
+            key: SQLGlotExpression = order_expr.this
+            if isinstance(key, (Identifier, Column, SQLGlotCollate)) or key.is_int:
+                continue
+            if key in expressions:
+                order_expr.set(
+                    "this", sqlglot_expressions.convert(expressions.index(key) + 1)
+                )
 
 
 def replace_keys_with_indices(
