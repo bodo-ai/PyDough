@@ -1348,6 +1348,9 @@ class HybridTranslator:
             case HybridUserGeneratedCollection():
                 # A user-generated collection does not need to be joined to its parent
                 join_keys = []
+            case HybridCross():
+                # A cross join does not need to be joined to its parent
+                join_keys = []
             case _:
                 raise NotImplementedError(f"{operation.__class__.__name__}")
         if join_keys is not None:
@@ -1765,6 +1768,22 @@ class HybridTranslator:
                         # is a global context, which means that the child is
                         # a separate top-level computation (hybrid tree).
                         successor_hybrid = HybridTree(HybridRoot(), {})
+                    case Cross():
+                        child_tree = self.make_hybrid_tree(
+                            node.child_access.child, None, False
+                        )
+                        cross = HybridCross(child_tree, node.child_access.child)
+                        successor_hybrid = HybridTree(
+                            cross, dict.fromkeys(child_tree.ancestral_mapping, 0)
+                        )
+                        # Add a dummy no-op after the CROSS to ensure a
+                        # buffer in the max_steps for other children.
+                        successor_hybrid.add_operation(
+                            HybridNoop(successor_hybrid.pipeline[-1])
+                        )
+                        successor_hybrid.add_child(
+                            child_tree, ConnectionType.SINGULAR_ONLY_MATCH, 0, 1
+                        )
                     case PyDoughUserGeneratedCollectionQDag():
                         # A user-generated collection is a special case of a collection
                         # access that is not a sub-collection, but rather a user-defined
@@ -1778,10 +1797,6 @@ class HybridTranslator:
                         raise NotImplementedError(
                             f"{node.__class__.__name__} (child is {node.child_access.__class__.__name__})"
                         )
-                print()
-                print(parent)
-                print("***")
-                print(successor_hybrid)
                 self.define_root_link(parent, successor_hybrid, is_aggregate)
                 successor_hybrid.combine_ancestral_mappings(parent.ancestral_mapping)
                 return successor_hybrid

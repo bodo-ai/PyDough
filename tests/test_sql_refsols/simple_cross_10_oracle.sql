@@ -3,24 +3,30 @@ WITH "_s4" AS (
     R_NAME,
     R_REGIONKEY
   FROM TPCH.REGION
+), "_s3" AS (
+  SELECT
+    NATION.N_NAME,
+    NATION.N_NATIONKEY,
+    "_s0".R_NAME
+  FROM "_s4" "_s0"
+  JOIN TPCH.NATION NATION
+    ON NATION.N_REGIONKEY = "_s0".R_REGIONKEY
 ), "_s5" AS (
   SELECT
-    "_s0".R_REGIONKEY,
+    "_s3".N_NATIONKEY,
     COUNT(*) AS N_ROWS
-  FROM "_s4" "_s0"
-  JOIN "_s4" "_s1"
-    ON "_s0".R_NAME <> "_s1".R_NAME
-  JOIN TPCH.NATION NATION
-    ON NATION.N_REGIONKEY = "_s1".R_REGIONKEY
-    AND SUBSTR(NATION.N_NAME, 1, 1) = SUBSTR("_s0".R_NAME, 1, 1)
+  FROM TPCH.REGION REGION
+  JOIN "_s3" "_s3"
+    ON REGION.R_NAME <> "_s3".R_NAME
+    AND SUBSTR(REGION.R_NAME, 1, 1) = SUBSTR("_s3".N_NAME, 1, 1)
   GROUP BY
-    "_s0".R_REGIONKEY
+    "_s3".N_NATIONKEY
 )
 SELECT
   "_s4".R_NAME AS region_name,
   COALESCE("_s5".N_ROWS, 0) AS n_other_nations
 FROM "_s4" "_s4"
 LEFT JOIN "_s5" "_s5"
-  ON "_s4".R_REGIONKEY = "_s5".R_REGIONKEY
+  ON "_s4".R_REGIONKEY = "_s5".N_NATIONKEY
 ORDER BY
   1 NULLS FIRST

@@ -744,6 +744,9 @@ class HybridTree:
                 return self.children[0].subtree.infer_root_reverse_cardinality(context)
             case HybridPartitionChild():
                 return self.pipeline[0].subtree.infer_root_reverse_cardinality(context)
+            case HybridCross():
+                # Every row of a CROSS matches onto every row of its parent.
+                return JoinCardinality.PLURAL_ACCESS
             case _:
                 raise NotImplementedError(
                     f"Invalid start of pipeline: {self.pipeline[0].__class__.__name__}"

@@ -1,6 +1,6 @@
 WITH "_s3" AS (
   SELECT
-    CLASSES_2."key",
+    CLASSES_3."key",
     COUNT(*) AS N_ROWS
   FROM (VALUES
     (15112, 'Programming Fundamentals', 'Python'),
@@ -16,7 +16,7 @@ WITH "_s3" AS (
     (15251, 'Theoretical CS', NULL)) AS CLASSES_3("key", CLASS_NAME, LANGUAGE)
     ON CLASSES_2.LANGUAGE = CLASSES_3.LANGUAGE AND CLASSES_2."key" <> CLASSES_3."key"
   GROUP BY
-    CLASSES_2."key"
+    CLASSES_3."key"
 )
 SELECT
   CLASSES.CLASS_NAME AS class_name,

@@ -5,12 +5,12 @@ WITH _s2 AS (
   FROM snowflake_sample_data.tpch_sf1.region
 ), _s3 AS (
   SELECT
-    _s0.r_regionkey,
+    _s1.r_regionkey,
     COUNT(*) AS n_rows
-  FROM _s2 AS _s0
-  JOIN snowflake_sample_data.tpch_sf1.region AS region
-    ON SUBSTRING(_s0.r_name, 1, 1) = SUBSTRING(region.r_name, 1, 1)
-    AND _s0.r_name <> region.r_name
+  FROM snowflake_sample_data.tpch_sf1.region AS region
+  JOIN _s2 AS _s1
+    ON SUBSTRING(_s1.r_name, 1, 1) = SUBSTRING(region.r_name, 1, 1)
+    AND _s1.r_name <> region.r_name
   GROUP BY
     1
 )

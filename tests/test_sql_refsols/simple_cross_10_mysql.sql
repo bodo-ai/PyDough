@@ -3,16 +3,22 @@ WITH _s4 AS (
     r_name,
     r_regionkey
   FROM tpch.REGION
+), _s3 AS (
+  SELECT
+    NATION.n_name,
+    NATION.n_nationkey,
+    _s0.r_name
+  FROM _s4 AS _s0
+  JOIN tpch.NATION AS NATION
+    ON NATION.n_regionkey = _s0.r_regionkey
 ), _s5 AS (
   SELECT
-    _s0.r_regionkey,
+    _s3.n_nationkey,
     COUNT(*) AS n_rows
-  FROM _s4 AS _s0
-  JOIN _s4 AS _s1
-    ON _s0.r_name <> _s1.r_name
-  JOIN tpch.NATION AS NATION
-    ON NATION.n_regionkey = _s1.r_regionkey
-    AND SUBSTRING(NATION.n_name, 1, 1) = SUBSTRING(_s0.r_name, 1, 1)
+  FROM tpch.REGION AS REGION
+  JOIN _s3 AS _s3
+    ON REGION.r_name <> _s3.r_name
+    AND SUBSTRING(REGION.r_name, 1, 1) = SUBSTRING(_s3.n_name, 1, 1)
   GROUP BY
     1
 )
@@ -21,6 +27,6 @@ SELECT
   COALESCE(_s5.n_rows, 0) AS n_other_nations
 FROM _s4 AS _s4
 LEFT JOIN _s5 AS _s5
-  ON _s4.r_regionkey = _s5.r_regionkey
+  ON _s4.r_regionkey = _s5.n_nationkey
 ORDER BY
   1

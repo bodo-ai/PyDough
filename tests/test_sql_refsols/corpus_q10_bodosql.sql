@@ -1,5 +1,5 @@
 SELECT
-  dict.word AS verb,
+  ANY_VALUE(dict_2.word) AS verb,
   COUNT(*) AS n
 FROM dict AS dict
 JOIN dict AS dict_2
@@ -13,8 +13,8 @@ JOIN dict AS dict_2
 WHERE
   CONTAINS(dict.word, 'sh') AND dict.pos = 'v. t.'
 GROUP BY
-  dict.pos,
-  1
+  dict_2.pos,
+  dict_2.word
 ORDER BY
   2 DESC NULLS LAST,
   1 NULLS FIRST

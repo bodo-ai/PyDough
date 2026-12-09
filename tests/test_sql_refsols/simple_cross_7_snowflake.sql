@@ -1,6 +1,6 @@
 WITH _s3 AS (
   SELECT
-    part.p_partkey,
+    part_2.p_partkey,
     COUNT(*) AS n_rows
   FROM snowflake_sample_data.tpch_sf1.part AS part
   JOIN snowflake_sample_data.tpch_sf1.part AS part_2

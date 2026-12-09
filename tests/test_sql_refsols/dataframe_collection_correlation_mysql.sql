@@ -1,6 +1,6 @@
 WITH _s3 AS (
   SELECT
-    classes_2.`key`,
+    classes_3.`key`,
     COUNT(*) AS n_rows
   FROM (VALUES
     ROW(15112, 'Programming Fundamentals', 'Python'),
