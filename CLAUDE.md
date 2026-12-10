@@ -82,7 +82,7 @@ Most tests compare generated SQL or relational plans against reference files sto
 - `PyDoughPandasTest` — e2e test comparing PyDough output against a pandas DataFrame
 - `PyDoughSQLComparisonTest` — test comparing generated SQL against a reference file
 - `transform_and_exec_pydough()` — executes a PyDough string or function
-- `apply_table_name_prefix()` — rewrites `name=` and `per=` args for Snowflake cross-DB writes
+- `apply_table_name_prefix()` — inserts a `write_path=` argument (prefix + table name) into each `to_table(...)` call for Snowflake cross-DB writes; `name=` is left unchanged so `per='name'` references still resolve
 
 `tests/conftest.py` provides fixtures for DB connections, graph loading, and session reset.
 
@@ -91,6 +91,62 @@ Most tests compare generated SQL or relational plans against reference files sto
 - additions to `test_metadata.py`, `test_logging.py`, or another existing suite for that area
 
 Direct low-level/unit tests (e.g. hand-built relational-IR trees, monkeypatching internals) are appropriate only when the behavior is structural and genuinely unreachable through e2e coverage (e.g. a `__hash__`/`__eq__` contract test). When that's the case, build relational-IR trees the way `test_relational_to_sql.py` already does, or share a builder utility, rather than ad hoc trees that differ from test to test.
+
+A few more specifics on adding tests to these fixtures:
+- Almost always, a new test is a new entry added to one one of the fixtures in these files, most often `tpch_custom_pipeline_test_data` in `tests/test_pipeline_tpch_custom.py`.
+- The expected DataFrame (refsol) must be derived independently of the PyDough code under test, i.e. by manually writing a SQL query that accomplishes the same logical task and running it against SQLite or DuckDB, never by running the (possibly buggy) PyDough function itself and copying its output.
+- Tests usually run against every dialect. Exclude specific dialects only for niche cases (e.g. see how certain array-based operations are not supported on certain dialect). 
+- Tests that are truly dialect-neutral, with no possible difference across SQL engines, can be simplified to run only against SQLite (see `skipped_dialects` on `PyDoughPandasTest`).
+- The PyDough query itself should usually be a new function added to `tests/test_pydough_functions/simple_pydough_functions.py` (not a new inline string, and not a new file), unless it specifically exercises a feature area that already has its own file there (e.g. `user_collections.py`, `correlated_pydough_functions.py`).
+
+**Worked example** (from PR #625, "Fix PARTITION dropping parent filters when counting nested subcollections"): `PARTITION`-ing a filtered collection, then counting a subcollection nested two levels below it (`orders.lines`), was incorrectly dropping the filter. The fix added a new function to `simple_pydough_functions.py`:
+```python
+def partition_filtered_nested_subcollection_count():
+    """
+    Test for fixing the problem with PARTITION on a filtered collection
+    dropping the filter when aggregating over a subcollection nested two
+    levels below the partitioned collection (e.g. `orders.lines`), used to
+    give a different, incorrect result than aggregating the partitioned
+    collection itself (`orders`).
+    """
+    return (
+        orders.CALCULATE(k="x")
+        .WHERE(total_price > 100000)
+        .PARTITION(name="g", by=k)
+        .CALCULATE(
+            k,
+            n_orders=COUNT(orders),
+            n_lines=COUNT(orders.lines),
+        )
+    )
+```
+and a matching entry to `tpch_custom_pipeline_test_data`:
+```python
+(
+    pytest.param(
+        PyDoughPandasTest(
+            partition_filtered_nested_subcollection_count,
+            "TPCH",
+            lambda: pd.DataFrame(
+                {
+                    "k": ["x"],
+                    "n_orders": [999334],
+                    "n_lines": [5040415],
+                }
+            ),
+            "partition_filtered_nested_subcollection_count",
+        ),
+        id="partition_filtered_nested_subcollection_count",
+    ),
+)
+```
+The expected counts were derived independently with plain SQL against `tpch.db`, not by running the (possibly buggy) PyDough code:
+```sql
+SELECT COUNT(*) FROM orders WHERE o_totalprice > 100000;  -- 999334
+SELECT COUNT(*) FROM lineitem l JOIN orders o ON l.l_orderkey = o.o_orderkey
+  WHERE o.o_totalprice > 100000;  -- 5040415
+```
+If the filter were dropped (the bug), `n_lines` would come out as the total line count across *all* orders instead of just the ones with `total_price > 100000`.
 
 **After a bulk regeneration of `tests/test_sql_refsols/*.sql`** (e.g. via `PYDOUGH_UPDATE_TESTS=1`), diff-reading the regenerated files plus a green `-m "not execute"` run is *not* sufficient — the regeneration overwrites the reference files with whatever the current code produces, so a consistently-wrong output can get silently baked in as the new "expected" baseline. Also run the execute suite so the generated SQL actually runs against a real engine:
 ```bash
