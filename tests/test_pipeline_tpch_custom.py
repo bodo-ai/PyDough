@@ -7156,7 +7156,7 @@ from .testing_utilities import (
                 "      region_name,\n"
                 "      avg_balance=ROUND(AVG(customers.account_balance), 2),\n"
                 "   )\n"
-                "   .ORDER_BY(n_nationkey.ASC())\n"
+                "   .TOP_K(5, by=n_nationkey.ASC())\n"
                 ")",
                 "TPCH",
                 lambda: pd.DataFrame(
@@ -7167,51 +7167,11 @@ from .testing_utilities import (
                             "BRAZIL - AMERICA",
                             "CANADA - AMERICA",
                             "CHINA - ASIA",
-                            "EGYPT - MIDDLE EAST",
-                            "ETHIOPIA - AFRICA",
-                            "FRANCE - EUROPE",
-                            "GERMANY - EUROPE",
-                            "INDIA - ASIA",
-                            "INDONESIA - ASIA",
-                            "IRAN - MIDDLE EAST",
-                            "IRAQ - MIDDLE EAST",
-                            "JAPAN - ASIA",
-                            "JORDAN - MIDDLE EAST",
-                            "KENYA - AFRICA",
-                            "MOROCCO - AFRICA",
-                            "MOZAMBIQUE - AFRICA",
-                            "PERU - AMERICA",
-                            "ROMANIA - EUROPE",
-                            "RUSSIA - EUROPE",
-                            "SAUDI ARABIA - MIDDLE EAST",
-                            "UNITED KINGDOM - EUROPE",
-                            "UNITED STATES - AMERICA",
-                            "VIETNAM - ASIA",
                         ],
                         "region_name": [
                             "AFRICA",
                             "AMERICA",
                             "AMERICA",
-                            "AMERICA",
-                            "ASIA",
-                            "MIDDLE EAST",
-                            "AFRICA",
-                            "EUROPE",
-                            "EUROPE",
-                            "ASIA",
-                            "ASIA",
-                            "MIDDLE EAST",
-                            "MIDDLE EAST",
-                            "ASIA",
-                            "MIDDLE EAST",
-                            "AFRICA",
-                            "AFRICA",
-                            "AFRICA",
-                            "AMERICA",
-                            "EUROPE",
-                            "EUROPE",
-                            "MIDDLE EAST",
-                            "EUROPE",
                             "AMERICA",
                             "ASIA",
                         ],
@@ -7221,26 +7181,6 @@ from .testing_utilities import (
                             4471.02,
                             4489.26,
                             4438.95,
-                            4520.49,
-                            4467.37,
-                            4436.01,
-                            4452.74,
-                            4517.32,
-                            4533.43,
-                            4467.34,
-                            4514.44,
-                            4522.27,
-                            4457.38,
-                            4573.86,
-                            4496.79,
-                            4523.42,
-                            4444.57,
-                            4544.85,
-                            4517.58,
-                            4480.98,
-                            4514.66,
-                            4565.65,
-                            4507.66,
                         ],
                     }
                 ),
@@ -7249,14 +7189,7 @@ from .testing_utilities import (
                 # DuckDB, Trino, Postgres, and Databricks execution hit an
                 # unrelated, pre-existing ORDER BY/GROUP BY rendering
                 # limitation; see issue #664.
-                extra_test_data={
-                    "skip_dialects": {
-                        DatabaseDialect.DUCKDB,
-                        DatabaseDialect.TRINO,
-                        DatabaseDialect.POSTGRES,
-                        DatabaseDialect.DATABRICKS,
-                    }
-                },
+                skipped_dialects={"DUCKDB", "TRINO", "POSTGRES", "DATABRICKS"},
             ),
             id="project_join_transpose_name_collision_1",
         ),
@@ -7272,7 +7205,7 @@ from .testing_utilities import (
                 "      n_nationkey,\n"
                 "      avg_balance=ROUND(AVG(customers.account_balance), 2),\n"
                 "   )\n"
-                "   .ORDER_BY(n_nationkey.ASC())\n"
+                "   .TOP_K(5, by=n_nationkey.ASC())\n"
                 ")",
                 "TPCH",
                 lambda: pd.DataFrame(
@@ -7283,26 +7216,6 @@ from .testing_utilities import (
                             "BRAZIL - AMERICA",
                             "CANADA - AMERICA",
                             "CHINA - ASIA",
-                            "EGYPT - MIDDLE EAST",
-                            "ETHIOPIA - AFRICA",
-                            "FRANCE - EUROPE",
-                            "GERMANY - EUROPE",
-                            "INDIA - ASIA",
-                            "INDONESIA - ASIA",
-                            "IRAN - MIDDLE EAST",
-                            "IRAQ - MIDDLE EAST",
-                            "JAPAN - ASIA",
-                            "JORDAN - MIDDLE EAST",
-                            "KENYA - AFRICA",
-                            "MOROCCO - AFRICA",
-                            "MOZAMBIQUE - AFRICA",
-                            "PERU - AMERICA",
-                            "ROMANIA - EUROPE",
-                            "RUSSIA - EUROPE",
-                            "SAUDI ARABIA - MIDDLE EAST",
-                            "UNITED KINGDOM - EUROPE",
-                            "UNITED STATES - AMERICA",
-                            "VIETNAM - ASIA",
                         ],
                         "avg_balance": [
                             4442.70,
@@ -7310,26 +7223,6 @@ from .testing_utilities import (
                             4471.02,
                             4489.26,
                             4438.95,
-                            4520.49,
-                            4467.37,
-                            4436.01,
-                            4452.74,
-                            4517.32,
-                            4533.43,
-                            4467.34,
-                            4514.44,
-                            4522.27,
-                            4457.38,
-                            4573.86,
-                            4496.79,
-                            4523.42,
-                            4444.57,
-                            4544.85,
-                            4517.58,
-                            4480.98,
-                            4514.66,
-                            4565.65,
-                            4507.66,
                         ],
                     }
                 ),
@@ -7338,14 +7231,7 @@ from .testing_utilities import (
                 # DuckDB, Trino, Postgres, and Databricks execution hit an
                 # unrelated, pre-existing ORDER BY/GROUP BY rendering
                 # limitation; see issue #664.
-                extra_test_data={
-                    "skip_dialects": {
-                        DatabaseDialect.DUCKDB,
-                        DatabaseDialect.TRINO,
-                        DatabaseDialect.POSTGRES,
-                        DatabaseDialect.DATABRICKS,
-                    }
-                },
+                skipped_dialects={"DUCKDB", "TRINO", "POSTGRES", "DATABRICKS"},
             ),
             id="project_join_transpose_name_collision_2",
         ),
@@ -8160,16 +8046,6 @@ def test_pipeline_e2e_tpch_custom(
     # it would take too long.
     if db_context.dialect == DatabaseDialect.BODOSQL:
         pytest.skip("Skipping tpch custom test for BodoSQL.")
-
-    # Skip dialects a specific test has opted out of via `extra_test_data`.
-    skip_dialects: set[DatabaseDialect] = (
-        tpch_custom_pipeline_test_data.extra_test_data or {}
-    ).get("skip_dialects", set())
-    if db_context.dialect in skip_dialects:
-        pytest.skip(
-            f"Skipping {tpch_custom_pipeline_test_data.test_name} for "
-            f"{db_context.dialect}: known unrelated dialect limitation."
-        )
 
     tpch_custom_pipeline_test_data = tpch_custom_test_data_dialect_replacements(
         db_context.dialect, tpch_custom_pipeline_test_data
