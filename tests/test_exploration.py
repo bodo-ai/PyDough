@@ -1299,8 +1299,9 @@ Call pydough.explain(collection, verbose=True) for more details.
 PyDough collection representing the following logic:
   ──┬─ TPCH
     └─┬─ TableCollection[nations]
-      └─┬─ TPCH
-        └─── TableCollection[regions]
+      └─┬─ Cross
+        └─┬─ TPCH
+          └─── TableCollection[regions]
 
 This node is a CROSS join: every row of the left collection is paired with every row of the right collection.
 Left: nations
@@ -1612,8 +1613,9 @@ def test_unqualified_node_exploration(
 Collection:
   ──┬─ TPCH
     └─┬─ TableCollection[nations]
-      └─┬─ TPCH
-        └─── TableCollection[regions]
+      └─┬─ Cross
+        └─┬─ TPCH
+          └─── TableCollection[regions]
 Note: This collection is a CROSS product of 'nations' and 'regions'.
 
 The term is the following child of the collection:
@@ -1622,15 +1624,15 @@ The term is the following child of the collection:
 
 This child is plural with regards to the collection, meaning its scalar terms can only be accessed by the collection if they are aggregated.
 For example, the following are valid:
-  TPCH.nations.TPCH.regions.CALCULATE(COUNT(nations.comment))
-  TPCH.nations.TPCH.regions.WHERE(HAS(nations))
-  TPCH.nations.TPCH.regions.ORDER_BY(COUNT(nations).DESC())
+  TPCH.nations.CROSS(TPCH.regions).CALCULATE(COUNT(nations.comment))
+  TPCH.nations.CROSS(TPCH.regions).WHERE(HAS(nations))
+  TPCH.nations.CROSS(TPCH.regions).ORDER_BY(COUNT(nations).DESC())
 
 To learn more about this child, you can try calling pydough.explain on the following:
-  TPCH.nations.TPCH.regions.nations
+  TPCH.nations.CROSS(TPCH.regions).nations
 """,
                 """
-Collection: TPCH.nations.TPCH.regions
+Collection: TPCH.nations.CROSS(TPCH.regions)
 Note: This collection is a CROSS product of 'nations' and 'regions'.
 
 The term is the following child of the collection:
@@ -1651,26 +1653,27 @@ Collection:
 
 The term is the following child of the collection:
   └─┬─ AccessChild
-    └─┬─ TPCH
-      ├─── TableCollection[nations]
-      └─┬─ Where[$1.name == 'ASIA']
-        └─┬─ AccessChild
-          └─── SubCollection[region]
+    └─┬─ Cross
+      └─┬─ TPCH
+        ├─── TableCollection[nations]
+        └─┬─ Where[$1.name == 'ASIA']
+          └─┬─ AccessChild
+            └─── SubCollection[region]
 
 This child is plural with regards to the collection, meaning its scalar terms can only be accessed by the collection if they are aggregated.
 For example, the following are valid:
-  TPCH.customers.WHERE(market_segment == 'BUILDING').CALCULATE(COUNT(TPCH.nations.WHERE(region.name == 'ASIA').comment))
-  TPCH.customers.WHERE(market_segment == 'BUILDING').WHERE(HAS(TPCH.nations.WHERE(region.name == 'ASIA')))
-  TPCH.customers.WHERE(market_segment == 'BUILDING').ORDER_BY(COUNT(TPCH.nations.WHERE(region.name == 'ASIA')).DESC())
+  TPCH.customers.WHERE(market_segment == 'BUILDING').CALCULATE(COUNT(CROSS(TPCH.nations.WHERE(region.name == 'ASIA')).comment))
+  TPCH.customers.WHERE(market_segment == 'BUILDING').WHERE(HAS(CROSS(TPCH.nations.WHERE(region.name == 'ASIA'))))
+  TPCH.customers.WHERE(market_segment == 'BUILDING').ORDER_BY(COUNT(CROSS(TPCH.nations.WHERE(region.name == 'ASIA'))).DESC())
 
 To learn more about this child, you can try calling pydough.explain on the following:
-  TPCH.customers.WHERE(market_segment == 'BUILDING').TPCH.nations.WHERE(region.name == 'ASIA')
+  TPCH.customers.WHERE(market_segment == 'BUILDING').CROSS(TPCH.nations.WHERE(region.name == 'ASIA'))
 """,
                 """
 Collection: TPCH.customers.WHERE(market_segment == 'BUILDING')
 
 The term is the following child of the collection:
-  TPCH.nations.WHERE(region.name == 'ASIA')
+  CROSS(TPCH.nations.WHERE(region.name == 'ASIA'))
 """,
             ),
             id="cross-term",
@@ -1684,28 +1687,29 @@ Collection:
   ──┬─ TPCH
     ├─── TableCollection[customers]
     └─┬─ Calculate[cust_nation_key=nation_key]
-      └─┬─ TPCH
-        └─── TableCollection[nations]
+      └─┬─ Cross
+        └─┬─ TPCH
+          └─── TableCollection[nations]
 Note: This collection is a CROSS product of 'customers.CALCULATE(cust_nation_key=nation_key)' and 'nations'.
 
 The term is the following expression: cust_nation_key
 
-This is a reference to expression 'cust_nation_key' of the 2nd ancestor of the collection, which is the following:
+This is a reference to expression 'cust_nation_key' of the 1st ancestor of the collection, which is the following:
   ──┬─ TPCH
     ├─── TableCollection[customers]
     └─── Calculate[cust_nation_key=nation_key]
 
 This term is singular with regards to the collection, meaning it can be placed in a CALCULATE of a collection.
 For example, the following is valid:
-  TPCH.customers.CALCULATE(cust_nation_key=nation_key).TPCH.nations.CALCULATE(cust_nation_key)
+  TPCH.customers.CALCULATE(cust_nation_key=nation_key).CROSS(TPCH.nations).CALCULATE(cust_nation_key)
 """,
                 """
-Collection: TPCH.customers.CALCULATE(cust_nation_key=nation_key).TPCH.nations
+Collection: TPCH.customers.CALCULATE(cust_nation_key=nation_key).CROSS(TPCH.nations)
 Note: This collection is a CROSS product of 'customers.CALCULATE(cust_nation_key=nation_key)' and 'nations'.
 
 The term is the following expression: cust_nation_key
 
-This is a reference to expression 'cust_nation_key' of the 2nd ancestor of the collection, which is the following:
+This is a reference to expression 'cust_nation_key' of the 1st ancestor of the collection, which is the following:
   TPCH.customers.CALCULATE(cust_nation_key=nation_key)
 """,
             ),

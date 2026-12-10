@@ -1,12 +1,12 @@
-WITH "_t3" AS (
+WITH "_t2" AS (
   SELECT
     O_ORDERDATE
   FROM TPCH.ORDERS
 ), "_s0" AS (
   SELECT
     MIN(O_ORDERDATE) AS MIN_O_ORDERDATE
-  FROM "_t3"
-), "_s2" AS (
+  FROM "_t2"
+), "_s4" AS (
   SELECT
     FLOOR(
       (
@@ -53,17 +53,17 @@ WITH "_t3" AS (
         )
       ) / 7
     )
-), "_s3" AS (
+), "_s2" AS (
   SELECT
     MIN(O_ORDERDATE) AS MIN_O_ORDERDATE
-  FROM "_t3"
-), "_t0" AS (
+  FROM "_t2"
+), "_s5" AS (
   SELECT
     FLOOR(
       (
-        TRUNC(CAST(CAST(LINEITEM.L_RECEIPTDATE AS DATE) AS DATE), 'DD') - TRUNC(CAST(CAST("_s3".MIN_O_ORDERDATE AS DATE) AS DATE), 'DD') + (
+        TRUNC(CAST(CAST(LINEITEM.L_RECEIPTDATE AS DATE) AS DATE), 'DD') - TRUNC(CAST(CAST("_s2".MIN_O_ORDERDATE AS DATE) AS DATE), 'DD') + (
           MOD((
-            TO_CHAR(CAST("_s3".MIN_O_ORDERDATE AS DATE), 'D') + -1
+            TO_CHAR(CAST("_s2".MIN_O_ORDERDATE AS DATE), 'D') + -1
           ), 7)
         ) - (
           MOD((
@@ -72,18 +72,15 @@ WITH "_t3" AS (
         )
       ) / 7
     ) AS LINE_WK,
-    "_s2".ORD_WK,
-    ANY_VALUE("_s2".N_ROWS) AS ANYTHING_N_ROWS,
     COUNT(*) AS N_ROWS
   FROM "_s2" "_s2"
-  CROSS JOIN "_s3" "_s3"
   JOIN TPCH.LINEITEM LINEITEM
     ON EXTRACT(YEAR FROM CAST(LINEITEM.L_RECEIPTDATE AS DATE)) = 1992
     AND FLOOR(
       (
-        TRUNC(CAST(CAST(LINEITEM.L_RECEIPTDATE AS DATE) AS DATE), 'DD') - TRUNC(CAST(CAST("_s3".MIN_O_ORDERDATE AS DATE) AS DATE), 'DD') + (
+        TRUNC(CAST(CAST(LINEITEM.L_RECEIPTDATE AS DATE) AS DATE), 'DD') - TRUNC(CAST(CAST("_s2".MIN_O_ORDERDATE AS DATE) AS DATE), 'DD') + (
           MOD((
-            TO_CHAR(CAST("_s3".MIN_O_ORDERDATE AS DATE), 'D') + -1
+            TO_CHAR(CAST("_s2".MIN_O_ORDERDATE AS DATE), 'D') + -1
           ), 7)
         ) - (
           MOD((
@@ -94,11 +91,12 @@ WITH "_t3" AS (
     ) < 10
     AND LINEITEM.L_RETURNFLAG = 'R'
     AND LINEITEM.L_SHIPMODE = 'RAIL'
-    AND "_s2".ORD_WK = FLOOR(
+  GROUP BY
+    FLOOR(
       (
-        TRUNC(CAST(CAST(LINEITEM.L_RECEIPTDATE AS DATE) AS DATE), 'DD') - TRUNC(CAST(CAST("_s3".MIN_O_ORDERDATE AS DATE) AS DATE), 'DD') + (
+        TRUNC(CAST(CAST(LINEITEM.L_RECEIPTDATE AS DATE) AS DATE), 'DD') - TRUNC(CAST(CAST("_s2".MIN_O_ORDERDATE AS DATE) AS DATE), 'DD') + (
           MOD((
-            TO_CHAR(CAST("_s3".MIN_O_ORDERDATE AS DATE), 'D') + -1
+            TO_CHAR(CAST("_s2".MIN_O_ORDERDATE AS DATE), 'D') + -1
           ), 7)
         ) - (
           MOD((
@@ -107,30 +105,17 @@ WITH "_t3" AS (
         )
       ) / 7
     )
-  GROUP BY
-    FLOOR(
-      (
-        TRUNC(CAST(CAST(LINEITEM.L_RECEIPTDATE AS DATE) AS DATE), 'DD') - TRUNC(CAST(CAST("_s3".MIN_O_ORDERDATE AS DATE) AS DATE), 'DD') + (
-          MOD((
-            TO_CHAR(CAST("_s3".MIN_O_ORDERDATE AS DATE), 'D') + -1
-          ), 7)
-        ) - (
-          MOD((
-            TO_CHAR(CAST(LINEITEM.L_RECEIPTDATE AS DATE), 'D') + -1
-          ), 7)
-        )
-      ) / 7
-    ),
-    "_s2".ORD_WK
 )
 SELECT
-  ORD_WK AS wk,
-  N_ROWS AS n_lines,
-  ANYTHING_N_ROWS AS n_orders,
+  "_s4".ORD_WK AS wk,
+  "_s5".N_ROWS AS n_lines,
+  "_s4".N_ROWS AS n_orders,
   ROUND(
-    SUM(N_ROWS) OVER (ORDER BY LINE_WK ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) / SUM(ANYTHING_N_ROWS) OVER (ORDER BY ORD_WK ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW),
+    SUM("_s5".N_ROWS) OVER (ORDER BY "_s5".LINE_WK ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) / SUM("_s4".N_ROWS) OVER (ORDER BY "_s4".ORD_WK ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW),
     4
   ) AS lpo
-FROM "_t0"
+FROM "_s4" "_s4"
+JOIN "_s5" "_s5"
+  ON "_s4".ORD_WK = "_s5".LINE_WK
 ORDER BY
   1 NULLS FIRST

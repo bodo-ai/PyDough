@@ -179,7 +179,7 @@ from pydough.unqualified import (
         ),
         pytest.param(
             "result = regions.CALCULATE(n1=name, n2=CROSS(regions).name)",
-            "Expected all terms in CALCULATE(n1=name, n2=TPCH.regions.name) to be singular, but encountered a plural expression: CROSS(TPCH.regions).name",
+            "Expected all terms in CALCULATE(n1=name, n2=CROSS(TPCH.regions).name) to be singular, but encountered a plural expression: CROSS(TPCH.regions).name",
             id="plural_cross",
         ),
         pytest.param(

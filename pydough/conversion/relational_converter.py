@@ -1513,9 +1513,13 @@ class RelTranslation:
         if context is None:
             for name in node.terms:
                 ref_expr = HybridRefExpr(name, node.terms[name].typ)
-                child_expr = node.child.retrieve_term(
-                    name, node.child.ancestral_mapping[name]
-                )
+                if name in node.child.pipeline[-1].terms:
+                    child_expr = node.child.retrieve_term(name, 0)
+                    child_expr = HybridRefExpr(name, child_expr.typ)
+                else:
+                    back_idx: int = node.child.ancestral_mapping[name]
+                    child_expr = node.child.retrieve_term(name, back_idx)
+                    child_expr = HybridBackRefExpr(name, back_idx, child_expr.typ)
                 new_expressions[ref_expr] = child_result.expressions[child_expr]
             return TranslationOutput(child_result.relational_node, new_expressions)
 
@@ -1548,11 +1552,13 @@ class RelTranslation:
                 child_expr = node.child.retrieve_term(name, 0)
                 child_expr = HybridRefExpr(name, child_expr.typ)
             else:
-                child_expr = node.child.retrieve_term(
-                    name, node.child.ancestral_mapping[name]
-                )
+                back_idx = node.child.ancestral_mapping[name]
+                child_expr = node.child.retrieve_term(name, back_idx)
+                child_expr = HybridBackRefExpr(name, back_idx, child_expr.typ)
             rhs_ref: ColumnReference = child_result.expressions[child_expr]
             new_name: str = name
+            if name in new_expressions:
+                raise ValueError(name)
             new_columns[new_name] = ColumnReference(
                 rhs_ref.name, rhs_ref.data_type, rhs_name
             )
@@ -2049,8 +2055,6 @@ def convert_ast_to_relational(
 
     # Then, invoke relational conversion procedure. The first element in the
     # returned list is the final relational tree.
-    print()
-    print(hybrid)
     output: TranslationOutput = rel_translator.rel_translation(
         hybrid, len(hybrid.pipeline) - 1
     )

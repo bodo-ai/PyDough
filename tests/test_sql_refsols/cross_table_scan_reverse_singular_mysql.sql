@@ -5,20 +5,25 @@ WITH _s3 AS (
   FROM tpch.CUSTOMER
   GROUP BY
     1
+), _s5 AS (
+  SELECT
+    NATION.n_regionkey,
+    SUM(_s3.sum_c_acctbal) AS sum_sum_c_acctbal
+  FROM tpch.NATION AS NATION
+  JOIN _s3 AS _s3
+    ON NATION.n_nationkey = _s3.c_nationkey
+  GROUP BY
+    1
 )
 SELECT
-  ANY_VALUE(NATION.n_nationkey) AS k,
-  ROUND(COALESCE(SUM(_s3.sum_c_acctbal), 0), 2) AS total
+  NATION.n_nationkey AS k,
+  ROUND(COALESCE(_s5.sum_sum_c_acctbal, 0), 2) AS total
 FROM tpch.NATION AS NATION
 JOIN tpch.REGION AS REGION
   ON REGION.r_regionkey = 0
-JOIN tpch.NATION AS NATION_2
-  ON NATION_2.n_regionkey = REGION.r_regionkey
-JOIN _s3 AS _s3
-  ON NATION_2.n_nationkey = _s3.c_nationkey
+JOIN _s5 AS _s5
+  ON REGION.r_regionkey = _s5.n_regionkey
 WHERE
   NATION.n_nationkey <= 1
-GROUP BY
-  NATION_2.n_regionkey
 ORDER BY
   1

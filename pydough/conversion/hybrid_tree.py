@@ -29,6 +29,7 @@ from pydough.types import BooleanType, NumericType
 
 from .hybrid_connection import ConnectionType, HybridConnection
 from .hybrid_expressions import (
+    HybridBackRefExpr,
     HybridChildRefExpr,
     HybridCorrelExpr,
     HybridExpr,
@@ -270,6 +271,20 @@ class HybridTree:
         """
         if height < 0:
             raise ValueError(f"Height cannot be negative: {height}")
+        if isinstance(self.pipeline[0], HybridChildPullUp):
+            for term, ref in self.pipeline[0].pullup_remapping.items():
+                if (
+                    height == 0
+                    and isinstance(term, HybridRefExpr)
+                    and term.name == name
+                ):
+                    return ref
+                elif (
+                    isinstance(term, HybridBackRefExpr)
+                    and term.name == name
+                    and term.back_idx == height
+                ):
+                    return ref
         if height == 0:
             if name not in self.pipeline[-1].terms:
                 raise KeyError(f"Term '{name}' not found in hybrid tree")
@@ -953,6 +968,8 @@ class HybridTree:
                     self.pipeline[0].child_idx
                 ].subtree.is_reverse_singular():
                     return False
+            case HybridCross():
+                return False
             case HybridUserGeneratedCollection():
                 # Same reasoning as the table scan case: a generated
                 # collection below a non-root level is a cartesian

@@ -1709,6 +1709,8 @@ class HybridTranslator:
                         source: HybridTree = parent
                         if isinstance(source.pipeline[0], HybridPartitionChild):
                             source = source.pipeline[0].subtree
+                        if isinstance(source.pipeline[0], HybridCross):
+                            source = source.pipeline[0].child
                         if len(source.children) == 0:
                             # This happens when a PARTITION (or its
                             # underlying child data) is referenced by name
