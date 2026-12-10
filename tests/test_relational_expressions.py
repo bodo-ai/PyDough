@@ -489,7 +489,12 @@ def test_window_call_expressions_equal(
     expected: bool,
 ) -> None:
     """
-    Tests the equality and hash contract for real PREV window expressions.
+    Tests equality and hashing of window expressions. `window1` is always
+    `PREV(value, partition=[a], order_by=b.ASC(True), n=1, default=0)`.
+    `window2` is a PREV built from the parameters: partition keys, sort key,
+    sort direction, null placement and keyword arguments. The test checks
+    that `equals`, `==` and `is_same_key` all return `expected`, and that
+    equal windows have the same hash.
     """
     window1 = WindowCallExpression(
         PREV,
@@ -512,15 +517,27 @@ def test_window_call_expressions_equal(
         kwargs,
     )
 
-    assert window1.equals(window2) == expected
-    assert (window1 == window2) == expected
-    assert window1.is_same_key(window2) == expected
+    assert window1.equals(window2) == expected, (
+        f"Expected equals() to return {expected}"
+    )
+    assert (window1 == window2) == expected, f"Expected == to return {expected}"
+    assert window1.is_same_key(window2) == expected, (
+        f"Expected is_same_key() to return {expected}"
+    )
+    # The optimizer stores expressions as dictionary keys, so equal windows
+    # must find each other's entries and unequal ones must not. Looking up
+    # `window2` in a dictionary keyed by `window1` checks that `==` and the
+    # hash agree.
     lookup: dict[RelationalExpression, str] = {window1: "found"}
     if expected:
-        assert hash(window1) == hash(window2)
-        assert lookup[window2] == "found"
+        assert hash(window1) == hash(window2), "Equal windows must have equal hashes"
+        assert lookup.get(window2) == "found", (
+            "Equal windows must find the same dictionary entry"
+        )
     else:
-        assert window2 not in lookup
+        assert window2 not in lookup, (
+            "Unequal windows must not find each other's dictionary entry"
+        )
 
 
 @pytest.mark.parametrize(
