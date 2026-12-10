@@ -1,0 +1,181 @@
+{
+  "pydough": "other_regions = CROSS(regions).WHERE((name != region_name) & (name[:1] == region_name[:1]))\nresult = regions.CALCULATE(region_name=name).CALCULATE(region_name, n_other_regions=COUNT(other_regions)).ORDER_BY(region_name.ASC())",
+  "explain_output": {
+    "error": false,
+    "query_summary": "Accesses 'regions', selecting region_name and computing counting regions records as 'n_other_regions', ordered by region_name ascending.",
+    "steps": [
+      {
+        "order": 1,
+        "type": "GlobalContext",
+        "description": "Entry point: the graph-level context.",
+        "debug": {
+          "available_terms": {
+            "expressions": [],
+            "collections": [
+              "colors",
+              "customers",
+              "lines",
+              "months",
+              "nations",
+              "order_priorities",
+              "orders",
+              "parts",
+              "regions",
+              "suppliers",
+              "supply_records"
+            ]
+          }
+        },
+        "notes": []
+      },
+      {
+        "order": 2,
+        "type": "TableCollection",
+        "description": "Accesses the 'regions' collection.",
+        "collection": "regions",
+        "debug": {
+          "available_terms": {
+            "expressions": [
+              "comment",
+              "key",
+              "name"
+            ],
+            "collections": [
+              "nations"
+            ]
+          }
+        },
+        "notes": []
+      },
+      {
+        "order": 3,
+        "type": "Calculate",
+        "description": "Adds computed expressions to the collection.",
+        "terms": [
+          "region_name"
+        ],
+        "term_details": {
+          "region_name": {
+            "kind": "Reference",
+            "term_name": "name"
+          }
+        },
+        "debug": {
+          "available_terms": {
+            "expressions": [
+              "comment",
+              "key",
+              "name",
+              "region_name"
+            ],
+            "collections": [
+              "nations"
+            ]
+          }
+        },
+        "notes": []
+      },
+      {
+        "order": 4,
+        "type": "Calculate",
+        "description": "Adds computed expressions to the collection.",
+        "terms": [
+          "region_name",
+          "n_other_regions"
+        ],
+        "term_details": {
+          "region_name": {
+            "kind": "Reference",
+            "term_name": "region_name"
+          },
+          "n_other_regions": {
+            "kind": "Aggregation",
+            "text": "COUNT(CROSS(TPCH.regions).WHERE((name != region_name) & (SLICE(name, None, 1, None) == SLICE(region_name, None, 1, None))))",
+            "function": "COUNT",
+            "args": [
+              {
+                "name": "regions",
+                "access_path": [],
+                "filters": [
+                  "name != region_name",
+                  "SLICE(name, None, 1, None) == SLICE(region_name, None, 1, None)"
+                ],
+                "implicit_scope_note": null,
+                "user_generated_note": null
+              }
+            ]
+          }
+        },
+        "debug": {
+          "available_terms": {
+            "expressions": [
+              "comment",
+              "key",
+              "n_other_regions",
+              "name",
+              "region_name"
+            ],
+            "collections": [
+              "nations"
+            ]
+          }
+        },
+        "notes": []
+      },
+      {
+        "order": 5,
+        "type": "OrderBy",
+        "description": "Sorts the collection.",
+        "collation": [
+          {
+            "text": "region_name",
+            "direction": "ASC",
+            "nulls": "FIRST"
+          }
+        ],
+        "debug": {
+          "available_terms": {
+            "expressions": [
+              "comment",
+              "key",
+              "n_other_regions",
+              "name",
+              "region_name"
+            ],
+            "collections": [
+              "nations"
+            ]
+          }
+        },
+        "notes": []
+      }
+    ],
+    "schema": {
+      "source_collection": "regions",
+      "available_expressions": [
+        "comment",
+        "key",
+        "n_other_regions",
+        "name",
+        "region_name"
+      ],
+      "output_columns": [
+        "region_name",
+        "n_other_regions"
+      ],
+      "column_types": {
+        "region_name": "string",
+        "n_other_regions": "numeric"
+      },
+      "ordering": [
+        {
+          "text": "region_name",
+          "direction": "ASC",
+          "nulls": "FIRST"
+        }
+      ],
+      "limit": null
+    }
+  },
+  "explain_output_md": "regions_count_matching_initial.md"
+}

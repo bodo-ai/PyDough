@@ -87,6 +87,7 @@ from pydough.qdag import (
 from pydough.qdag.collections.child_operator_child_access import (
     ChildOperatorChildAccess,
 )
+from pydough.qdag.collections.cross import Cross
 from pydough.qdag.collections.user_collection_qdag import (
     PyDoughUserGeneratedCollectionQDag,
 )
@@ -96,7 +97,6 @@ from pydough.user_collections.range_collection import RangeGeneratedCollection
 
 from ._common import (
     _cond_texts,
-    _is_cross,
     _resolve_collection_arg,
     describe_expression,
     extract_conditions,
@@ -368,39 +368,17 @@ def _build_table_collection_step(node: TableCollection, order: int) -> dict:
     """
     Accesses a named collection (table) from the graph.
 
-    CROSS joins also produce a TableCollection but with a nested intermediate
-    GlobalContext as their ancestor (see ``_is_cross``).  When detected, the
-    step type becomes ``"Cross"`` and both collection names are recorded.
-
     Args:
         `node`: the ``TableCollection`` QDAG node.
         `order`: 1-based position of this step in the execution chain.
 
     Returns:
-        A step dict with ``type="TableCollection"`` for a plain access, or
-        ``type="Cross"`` when the node was produced by a CROSS join.
+        A step dict with ``type="TableCollection"``.
     """
     expr_names, coll_names = extract_terms(node)
     debug: dict = {
         "available_terms": {"expressions": expr_names, "collections": coll_names}
     }
-
-    if _is_cross(node):
-        assert node.ancestor_context is not None
-        assert node.ancestor_context.ancestor_context is not None
-        left_name: str = node.ancestor_context.ancestor_context.name
-        right_name: str = node.collection.name
-        return {
-            "order": order,
-            "type": "Cross",
-            "description": (
-                f"CROSS join: every row of '{left_name}' paired with every "
-                f"row of '{right_name}'."
-            ),
-            "left": left_name,
-            "right": right_name,
-            "debug": debug,
-        }
 
     collection_name: str = node.collection.name
     return {
@@ -409,6 +387,66 @@ def _build_table_collection_step(node: TableCollection, order: int) -> dict:
         "description": f"Accesses the '{collection_name}' collection.",
         "collection": collection_name,
         "debug": debug,
+    }
+
+
+def _build_cross_step(node: Cross, order: int) -> dict:
+    """Describe the full collection expressions on both sides of the join."""
+
+    def input_text(collection: PyDoughCollectionQDAG) -> str:
+        if isinstance(collection, GlobalContext):
+            return (
+                input_text(collection.ancestor_context)
+                if collection.ancestor_context is not None
+                else ""
+            )
+        if isinstance(collection, PyDoughUserGeneratedCollectionQDag):
+            return collection.name
+        if isinstance(collection, PartitionChild):
+            return (
+                f"{input_text(collection.ancestor_context)}"
+                f".{collection.partition_child_name}"
+            )
+        if isinstance(collection, ChildOperatorChildAccess):
+            return input_text(collection.child_access)
+        if isinstance(collection, Cross):
+            return (
+                f"{input_text(collection.ancestor_context)}"
+                f".CROSS({input_text(collection.child)})"
+            )
+        if isinstance(collection, PartitionBy):
+            keys: list[str] = [key.expr.term_name for key in collection.keys]
+            by: str = keys[0] if len(keys) == 1 else f"({', '.join(keys)})"
+            return (
+                f"{input_text(collection.child)}"
+                f".PARTITION(name={collection.name!r}, by={by})"
+            )
+
+        predecessor: PyDoughCollectionQDAG | None = collection.preceding_context
+        if predecessor is None:
+            predecessor = collection.ancestor_context
+        prefix: str = input_text(predecessor) if predecessor is not None else ""
+        return (
+            f"{prefix}.{collection.standalone_string}"
+            if prefix
+            else collection.standalone_string
+        )
+
+    left: str = input_text(node.ancestor_context)
+    right: str = input_text(node.child)
+    expr_names, coll_names = extract_terms(node)
+    return {
+        "order": order,
+        "type": "Cross",
+        "description": "CROSS joins the current context with the right-hand collection.",
+        "left": left,
+        "right": right,
+        "debug": {
+            "available_terms": {
+                "expressions": expr_names,
+                "collections": coll_names,
+            }
+        },
     }
 
 
@@ -890,28 +928,16 @@ def _collect_steps(root: PyDoughCollectionQDAG) -> list[dict]:
                 step = _build_global_context_step(node, order)
             case TableCollection():
                 step = _build_table_collection_step(node, order)
-                if _is_cross(node):
-                    # Only the right-side (newly introduced) terms are relevant
-                    # for the unscoped-aggregation warning.  The merged set
-                    # includes left-side names that are always absent from
-                    # post-CROSS filters, causing false positives.
-                    left_exprs, _ = extract_terms(node.ancestor_context)
-                    left_set = set(left_exprs)
-                    context_introducing_terms = [
-                        t
-                        for t in step["debug"]["available_terms"]["expressions"]
-                        if t not in left_set
-                    ]
             case SubCollection():
                 step = _build_sub_collection_step(node, order)
             case Where():
                 step = _build_where_step(node, order)
             case Calculate():
                 step = _build_calculate_step(node, order)
+            case Cross():
+                step = _build_cross_step(node, order)
             case PartitionBy():
                 step = _build_partition_by_step(node, order)
-                # COUNT(child) inside a PARTITION is always correctly scoped
-                # by the partition itself — no warning needed, unlike CROSS.
             case PartitionChild():
                 step = _build_partition_child_step(node, order)
             case Singular():
@@ -1347,6 +1373,9 @@ def explain_llm(
     rather than collection) the dict contains ``"error": true`` and a
     ``"message"`` with the error text; ``"steps"`` and ``"schema"`` are
     empty / null so the shape is always consistent.
+
+    CROSS steps include the full input collection expressions in ``left`` and
+    ``right``.
 
     When ``format="md"`` the return value is a markdown string with the
     same information structured into ``## Query Summary``, ``## Steps``, and

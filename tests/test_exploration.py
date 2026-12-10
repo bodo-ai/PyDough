@@ -1304,8 +1304,8 @@ PyDough collection representing the following logic:
           └─── TableCollection[regions]
 
 This node is a CROSS join: every row of the left collection is paired with every row of the right collection.
-Left: nations
-Right: regions
+Left: TPCH.nations
+Right: TPCH.regions
 
 The following terms will be included in the result if this collection is executed:
   comment, key, name
@@ -1321,8 +1321,8 @@ expressions or collections that the collection has access to.
                 """,
                 """
 This node is a CROSS join: every row of the left collection is paired with every row of the right collection.
-Left: nations
-Right: regions
+Left: TPCH.nations
+Right: TPCH.regions
 
 The collection has access to the following expressions:
   comment, key, name
