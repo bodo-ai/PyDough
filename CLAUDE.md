@@ -86,18 +86,16 @@ Most tests compare generated SQL or relational plans against reference files sto
 
 `tests/conftest.py` provides fixtures for DB connections, graph loading, and session reset.
 
-**Do not create a new test file, test class, or custom test helper for a single bugfix.** Extend an existing, established suite that already covers the area instead:
-- `PyDoughPandasTest`/`PyDoughSQLComparisonTest` entries in the relevant `test_pipeline_*.py` file (`test_pipeline_tpch_custom.py`, `test_pipeline_defog.py`, `test_pipeline_duckdb.py`, etc.)
-- additions to `test_metadata.py`, `test_logging.py`, or another existing suite for that area
+**Do not create a new test file, test class, or custom test helper for a single bugfix.** Instead:
+- New test case → new `PyDoughPandasTest`/`PyDoughSQLComparisonTest` entry in the relevant `test_pipeline_*.py` fixture (most often `tpch_custom_pipeline_test_data` in `test_pipeline_tpch_custom.py`)
+- New query implementation → new function in `tests/test_pydough_functions/simple_pydough_functions.py`, unless the feature area already has its own file there (e.g. `user_collections.py`, `correlated_pydough_functions.py`)
+- Direct low-level/unit tests (hand-built relational-IR trees, monkeypatching) only when the behavior is structural and unreachable via e2e (e.g. `__hash__`/`__eq__` contracts) — build trees the way `test_relational_to_sql.py` does, don't invent ad hoc ones
+- Before adding to `extra_test_data`, check `PyDoughPandasTest`'s docstring for an existing typed field (`skipped_dialects`, `skip_sql`, `skip_relational`, `fix_column_names`, etc.) — it's an untyped, unvalidated escape hatch, easy to reinvent something that already exists
 
-Direct low-level/unit tests (e.g. hand-built relational-IR trees, monkeypatching internals) are appropriate only when the behavior is structural and genuinely unreachable through e2e coverage (e.g. a `__hash__`/`__eq__` contract test). When that's the case, build relational-IR trees the way `test_relational_to_sql.py` already does, or share a builder utility, rather than ad hoc trees that differ from test to test.
-
-A few more specifics on adding tests to these fixtures:
-- Almost always, a new test is a new entry added to one one of the fixtures in these files, most often `tpch_custom_pipeline_test_data` in `tests/test_pipeline_tpch_custom.py`.
-- The expected DataFrame (refsol) must be derived independently of the PyDough code under test, i.e. by manually writing a SQL query that accomplishes the same logical task and running it against SQLite or DuckDB, never by running the (possibly buggy) PyDough function itself and copying its output.
-- Tests usually run against every dialect. Exclude specific dialects only for niche cases (e.g. see how certain array-based operations are not supported on certain dialect). 
-- Tests that are truly dialect-neutral, with no possible difference across SQL engines, can be simplified to run only against SQLite (see `skipped_dialects` on `PyDoughPandasTest`).
-- The PyDough query itself should usually be a new function added to `tests/test_pydough_functions/simple_pydough_functions.py` (not a new inline string, and not a new file), unless it specifically exercises a feature area that already has its own file there (e.g. `user_collections.py`, `correlated_pydough_functions.py`).
+Test data notes:
+- Derive the expected DataFrame independently (e.g. manual SQL against SQLite/DuckDB) — never by running the PyDough code under test.
+- Run against every dialect by default. If a dialect genuinely can't support the test (e.g. an array-based operation it doesn't implement), set `skipped_dialects` on the `PyDoughPandasTest` entry and add a comment explaining why — don't silently exclude it
+- Dialect-neutral tests (no possible difference across SQL engines) can run SQLite-only.
 
 **Worked example** (from PR #625, "Fix PARTITION dropping parent filters when counting nested subcollections"): `PARTITION`-ing a filtered collection, then counting a subcollection nested two levels below it (`orders.lines`), was incorrectly dropping the filter. The fix added a new function to `simple_pydough_functions.py`:
 ```python
