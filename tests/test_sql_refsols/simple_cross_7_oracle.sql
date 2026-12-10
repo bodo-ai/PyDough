@@ -1,6 +1,6 @@
 WITH "_s3" AS (
   SELECT
-    PART_2.P_PARTKEY,
+    PART.P_PARTKEY,
     COUNT(*) AS N_ROWS
   FROM TPCH.PART PART
   JOIN TPCH.PART PART_2
@@ -14,7 +14,7 @@ WITH "_s3" AS (
     AND PART.P_MFGR = 'Manufacturer#3'
     AND PART.P_NAME LIKE '%tomato%'
   GROUP BY
-    PART_2.P_PARTKEY
+    PART.P_PARTKEY
 )
 SELECT
   PART.P_PARTKEY AS original_part_key,

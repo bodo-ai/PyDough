@@ -1556,9 +1556,7 @@ class RelTranslation:
                 child_expr = node.child.retrieve_term(name, back_idx)
                 child_expr = HybridBackRefExpr(name, back_idx, child_expr.typ)
             rhs_ref: ColumnReference = child_result.expressions[child_expr]
-            new_name: str = name
-            if name in new_expressions:
-                raise ValueError(name)
+            new_name: str = self.get_column_name(name, new_columns)
             new_columns[new_name] = ColumnReference(
                 rhs_ref.name, rhs_ref.data_type, rhs_name
             )

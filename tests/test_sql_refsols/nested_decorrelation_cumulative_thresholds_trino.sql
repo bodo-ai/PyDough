@@ -24,7 +24,7 @@ WITH _t1 AS (
 ), _s5 AS (
   SELECT
     COALESCE(SUM(_s3.sum_l_extendedprice), 0) AS sum_order_value,
-    _s3.l_orderkey
+    _t8.r_regionkey
   FROM _t5 AS _t8
   JOIN _s3 AS _s3
     ON _s3.l_orderkey <= _t8.r_regionkey
@@ -33,12 +33,12 @@ WITH _t1 AS (
 ), _s9 AS (
   SELECT
     COALESCE(SUM(_s5.sum_order_value), 0) AS sum_amount,
-    _t5.r_regionkey
+    _t4.n_nationkey
   FROM _t1 AS _t4
   JOIN _t5 AS _t5
     ON _t4.n_nationkey >= _t5.r_regionkey
   LEFT JOIN _s5 AS _s5
-    ON _s5.l_orderkey = _t5.r_regionkey
+    ON _s5.r_regionkey = _t5.r_regionkey
   GROUP BY
     2
 )
@@ -47,6 +47,6 @@ SELECT
   COALESCE(_s9.sum_amount, 0) AS total_value
 FROM _t1 AS _t1
 LEFT JOIN _s9 AS _s9
-  ON _s9.r_regionkey = _t1.n_nationkey
+  ON _s9.n_nationkey = _t1.n_nationkey
 ORDER BY
   1 NULLS FIRST

@@ -5,12 +5,12 @@ WITH _s2 AS (
   FROM mongo.tpch.region
 ), _s3 AS (
   SELECT
-    _s1.r_regionkey,
+    _s0.r_regionkey,
     COUNT(*) AS n_rows
-  FROM mongo.tpch.region AS region
-  JOIN _s2 AS _s1
-    ON SUBSTR(_s1.r_name, 1, 1) = SUBSTR(region.r_name, 1, 1)
-    AND _s1.r_name <> region.r_name
+  FROM _s2 AS _s0
+  JOIN mongo.tpch.region AS region
+    ON SUBSTR(_s0.r_name, 1, 1) = SUBSTR(region.r_name, 1, 1)
+    AND _s0.r_name <> region.r_name
   GROUP BY
     1
 )

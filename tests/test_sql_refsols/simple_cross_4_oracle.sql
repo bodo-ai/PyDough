@@ -5,14 +5,14 @@ WITH "_s2" AS (
   FROM TPCH.REGION
 ), "_s3" AS (
   SELECT
-    "_s1".R_REGIONKEY,
+    "_s0".R_REGIONKEY,
     COUNT(*) AS N_ROWS
-  FROM TPCH.REGION REGION
-  JOIN "_s2" "_s1"
-    ON REGION.R_NAME <> "_s1".R_NAME
-    AND SUBSTR(REGION.R_NAME, 1, 1) = SUBSTR("_s1".R_NAME, 1, 1)
+  FROM "_s2" "_s0"
+  JOIN TPCH.REGION REGION
+    ON REGION.R_NAME <> "_s0".R_NAME
+    AND SUBSTR(REGION.R_NAME, 1, 1) = SUBSTR("_s0".R_NAME, 1, 1)
   GROUP BY
-    "_s1".R_REGIONKEY
+    "_s0".R_REGIONKEY
 )
 SELECT
   "_s2".R_NAME AS region_name,

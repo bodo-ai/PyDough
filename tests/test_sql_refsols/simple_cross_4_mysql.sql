@@ -5,12 +5,12 @@ WITH _s2 AS (
   FROM tpch.REGION
 ), _s3 AS (
   SELECT
-    _s1.r_regionkey,
+    _s0.r_regionkey,
     COUNT(*) AS n_rows
-  FROM tpch.REGION AS REGION
-  JOIN _s2 AS _s1
-    ON REGION.r_name <> _s1.r_name
-    AND SUBSTRING(REGION.r_name, 1, 1) = SUBSTRING(_s1.r_name, 1, 1)
+  FROM _s2 AS _s0
+  JOIN tpch.REGION AS REGION
+    ON REGION.r_name <> _s0.r_name
+    AND SUBSTRING(REGION.r_name, 1, 1) = SUBSTRING(_s0.r_name, 1, 1)
   GROUP BY
     1
 )

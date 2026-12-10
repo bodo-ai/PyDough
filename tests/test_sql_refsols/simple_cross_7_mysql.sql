@@ -1,6 +1,6 @@
 WITH _s3 AS (
   SELECT
-    PART_2.p_partkey,
+    PART.p_partkey,
     COUNT(*) AS n_rows
   FROM tpch.PART AS PART
   JOIN tpch.PART AS PART_2

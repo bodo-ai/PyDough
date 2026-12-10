@@ -24,29 +24,29 @@ WITH "_t1" AS (
 ), "_s5" AS (
   SELECT
     COALESCE(SUM("_s3".SUM_L_EXTENDEDPRICE), 0) AS SUM_ORDER_VALUE,
-    "_s3".L_ORDERKEY
+    "_t8".R_REGIONKEY
   FROM "_t5" "_t8"
   JOIN "_s3" "_s3"
     ON "_s3".L_ORDERKEY <= "_t8".R_REGIONKEY
   GROUP BY
-    "_s3".L_ORDERKEY
+    "_t8".R_REGIONKEY
 ), "_s9" AS (
   SELECT
     COALESCE(SUM("_s5".SUM_ORDER_VALUE), 0) AS SUM_AMOUNT,
-    "_t5".R_REGIONKEY
+    "_t4".N_NATIONKEY
   FROM "_t1" "_t4"
   JOIN "_t5" "_t5"
     ON "_t4".N_NATIONKEY >= "_t5".R_REGIONKEY
   LEFT JOIN "_s5" "_s5"
-    ON "_s5".L_ORDERKEY = "_t5".R_REGIONKEY
+    ON "_s5".R_REGIONKEY = "_t5".R_REGIONKEY
   GROUP BY
-    "_t5".R_REGIONKEY
+    "_t4".N_NATIONKEY
 )
 SELECT
   "_t1".N_NATIONKEY AS k,
   COALESCE("_s9".SUM_AMOUNT, 0) AS total_value
 FROM "_t1" "_t1"
 LEFT JOIN "_s9" "_s9"
-  ON "_s9".R_REGIONKEY = "_t1".N_NATIONKEY
+  ON "_s9".N_NATIONKEY = "_t1".N_NATIONKEY
 ORDER BY
   1 NULLS FIRST

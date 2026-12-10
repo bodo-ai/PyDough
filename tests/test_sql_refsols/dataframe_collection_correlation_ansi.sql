@@ -10,7 +10,7 @@ WITH _s1 AS (
     (15251, 'Theoretical CS', NULL)) AS classes_3(key, class_name, language)
 ), _s3 AS (
   SELECT
-    _s1.key,
+    column1 AS key,
     COUNT(*) AS n_rows
   FROM (VALUES
     (15112, 'Programming Fundamentals', 'Python'),

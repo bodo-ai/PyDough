@@ -38,7 +38,7 @@ WITH _t1 AS (
   SELECT
     COALESCE(SUM(_s7.anything_sum_l_extendedprice), 0) AS sum_order_value,
     COALESCE(SUM(_s7.sum_n_rows), 0) AS sum_part_usage_score,
-    _s7.l_orderkey
+    _t4.n_nationkey
   FROM _t1 AS _t4
   JOIN _s7 AS _s7
     ON _s7.l_orderkey <= _t4.n_nationkey
@@ -51,6 +51,6 @@ SELECT
   COALESCE(_s9.sum_part_usage_score, 0) AS part_usage_score
 FROM _t1 AS _t1
 LEFT JOIN _s9 AS _s9
-  ON _s9.l_orderkey = _t1.n_nationkey
+  ON _s9.n_nationkey = _t1.n_nationkey
 ORDER BY
   1 NULLS FIRST

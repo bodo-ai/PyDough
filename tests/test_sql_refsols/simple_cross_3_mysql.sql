@@ -31,4 +31,5 @@ WHERE
   REGION.r_name = 'ASIA'
 GROUP BY
   _s1.n_nationkey,
-  _s3.n_nationkey
+  _s3.n_nationkey,
+  REGION.r_regionkey
