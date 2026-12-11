@@ -25,9 +25,5 @@ JOIN tpch.region AS region
 GROUP BY
   1
 ORDER BY
-  CASE
-    WHEN nation.n_name IS NULL OR region.r_name IS NULL
-    THEN NULL
-    ELSE CONCAT_WS(' - ', nation.n_name, region.r_name)
-  END NULLS FIRST
+  1 NULLS FIRST
 LIMIT 5
