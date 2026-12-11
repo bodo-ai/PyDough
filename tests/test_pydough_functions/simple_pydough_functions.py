@@ -3861,11 +3861,13 @@ def cross_similar_partitions():
         orders.CALCULATE(year=YEAR(order_date))
         .PARTITION(name="a_years", by=year)
         .CALCULATE(year=year, total_a=SUM(orders.total_price))
+        .orders
     )
     b = (
         orders.CALCULATE(year=YEAR(order_date))
         .PARTITION(name="b_years", by=year)
         .CALCULATE(other_year=year, total_b=COUNT(orders))
+        .orders
     )
     return a.CROSS(b).WHERE(year == other_year).CALCULATE(year, total_a, total_b)
 

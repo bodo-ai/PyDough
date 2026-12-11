@@ -127,7 +127,7 @@ class Cross(ChildOperator):
         ):
             # Verify there is no name conflict between the ancestral terms and
             # the child terms.
-            if term_name in self._calc_term_indices:
+            if term_name in self.child.all_terms:
                 raise pydough.active_session.error_builder.downstream_conflict(
                     collection=self, term_name=term_name
                 )
