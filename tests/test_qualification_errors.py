@@ -125,7 +125,7 @@ from pydough.unqualified import (
             "foo = TPCH.regions.nations.customers\n"
             "bar = TPCH.nations.customers.orders.lines.supplier.nation.region.nations.customers\n"
             "result = foo.CROSS(bar).CALCULATE(r=RANKING(by=name.ASC(), per='TPCH:2'))",
-            "",
+            "Error while parsing 'per' string of RANKING(by=(name.ASC(na_pos='first'), per='TPCH:2') in context TPCH.regions.nations.customers.CROSS(TPCH.nations.customers.orders.lines.supplier.nation.region.nations.customers) (there are not 2 ancestors of the current context with name 'TPCH')",
             id="bad_per_9",
         ),
         pytest.param(
