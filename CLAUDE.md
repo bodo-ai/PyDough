@@ -45,7 +45,7 @@ PYDOUGH_UPDATE_TESTS=1 uv run pytest -svvW ignore tests
 User PyDough Code → UnqualifiedNode → QDAG → HybridTree → Relational → SQLGlot → SQL
 ```
 
-**`pydough/unqualified/`** — User-facing DSL. `UnqualifiedNode` subclasses represent unevaluated operations (CALCULATE, WHERE, PARTITION, etc.). `unqualified_transform.py` contains `from_string()` which parses and executes PyDough code strings. `qualification.py` converts unqualified nodes into QDAG nodes.
+**`pydough/unqualified/`** — User-facing DSL. `UnqualifiedNode` subclasses represent unevaluated operations (CALCULATE, WHERE, PARTITION, etc.). `unqualified_transform.py` contains `from_string()` which parses and executes PyDough code strings, and `call_template()` which invokes a named template. `qualification.py` converts unqualified nodes into QDAG nodes.
 
 **`pydough/qdag/`** — Qualified DAG. Each node knows its type, ancestor context, and available terms. `collections/` holds collection nodes (table accesses, child accesses, user-generated collections). `expressions/` holds expression nodes (references, operators, window functions).
 
@@ -60,6 +60,10 @@ User PyDough Code → UnqualifiedNode → QDAG → HybridTree → Relational →
 **`pydough/evaluation/`** — Top-level entry points: `to_sql()`, `to_df()`, `to_table()`.
 
 **`pydough/database_connectors/`** — Dialect abstraction. `DatabaseContext` wraps a connection + dialect. `DatabaseDialect` enum covers SQLite, Snowflake, Trino, MySQL, Postgres, Oracle, BodoSQL, Databricks, DuckDB. Dialect-specific behavior (e.g. DDL capabilities) should be added as properties/methods on `DatabaseDialect` itself using a `match self` block — not as external dicts or checks scattered in other files. This makes it easy to add new dialects in one place.
+
+**`pydough/relational/`** — Relational algebra IR produced by `relational_converter.py`. `relational_nodes/` and `relational_expressions/` define the node/expression classes consumed by `pydough/sqlglot/`.
+
+**`pydough/exploration/`** — Interactive graph/metadata exploration helpers, including the `explain_llm` API for LLM-oriented explanations of collections/terms.
 
 ## Key Files
 
@@ -167,6 +171,7 @@ and grep the regenerated files for known invalid-SQL shapes (e.g. `grep -rn 'COA
 - `ruff check --fix` handles import sorting and common upgrades automatically
 - `mypy --check-untyped-defs --ignore-missing-imports` runs via pre-commit — type errors block commits, not just ruff issues
 - `__all__` lists must be sorted (enforced by the `sort-all` pre-commit hook)
+- `pydough/sqlglot/override_*.py` are vendored/modified copies of sqlglot internals — mark each divergence with a `PyDough Change:` comment; type hints aren't enforced there since the code mirrors sqlglot's own style
 
 ## PyDough DSL patterns to avoid
 
