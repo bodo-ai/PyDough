@@ -1,0 +1,171 @@
+{
+  "pydough": "result = customers.WHERE(market_segment == 'BUILDING').orders.CROSS(suppliers.WHERE(account_balance > 0).supply_records.WHERE(supply_cost > 10))",
+  "explain_output": {
+    "error": false,
+    "query_summary": "Pairs every 'customers.WHERE(market_segment == 'BUILDING').orders' row with every 'suppliers.WHERE(account_balance > 0).supply_records.WHERE(supply_cost > 10)' row, then navigates to 'orders'.",
+    "steps": [
+      {
+        "order": 1,
+        "type": "GlobalContext",
+        "description": "Entry point: the graph-level context.",
+        "debug": {
+          "available_terms": {
+            "expressions": [],
+            "collections": [
+              "colors",
+              "customers",
+              "lines",
+              "months",
+              "nations",
+              "order_priorities",
+              "orders",
+              "parts",
+              "regions",
+              "suppliers",
+              "supply_records"
+            ]
+          }
+        },
+        "notes": []
+      },
+      {
+        "order": 2,
+        "type": "TableCollection",
+        "description": "Accesses the 'customers' collection.",
+        "collection": "customers",
+        "debug": {
+          "available_terms": {
+            "expressions": [
+              "account_balance",
+              "address",
+              "comment",
+              "key",
+              "market_segment",
+              "name",
+              "nation_key",
+              "phone"
+            ],
+            "collections": [
+              "nation",
+              "orders"
+            ]
+          }
+        },
+        "notes": []
+      },
+      {
+        "order": 3,
+        "type": "Where",
+        "description": "Filters rows to those matching the given conditions.",
+        "conditions": [
+          {
+            "kind": "BinaryOp",
+            "text": "market_segment == 'BUILDING'",
+            "operator": "==",
+            "left": {
+              "kind": "Reference",
+              "term_name": "market_segment"
+            },
+            "right": {
+              "kind": "Literal",
+              "text": "'BUILDING'",
+              "value": "BUILDING",
+              "data_type": "string"
+            }
+          }
+        ],
+        "condition_summary": "market_segment == 'BUILDING'",
+        "debug": {
+          "available_terms": {
+            "expressions": [
+              "account_balance",
+              "address",
+              "comment",
+              "key",
+              "market_segment",
+              "name",
+              "nation_key",
+              "phone"
+            ],
+            "collections": [
+              "nation",
+              "orders"
+            ]
+          }
+        },
+        "notes": []
+      },
+      {
+        "order": 4,
+        "type": "SubCollection",
+        "description": "Traverses the 'orders' relationship from 'customers' to 'orders'.",
+        "property": "orders",
+        "from_collection": "customers",
+        "to_collection": "orders",
+        "debug": {
+          "available_terms": {
+            "expressions": [
+              "clerk",
+              "comment",
+              "customer_key",
+              "key",
+              "order_date",
+              "order_priority",
+              "order_status",
+              "ship_priority",
+              "total_price"
+            ],
+            "collections": [
+              "customer",
+              "lines",
+              "order_month",
+              "priority"
+            ]
+          }
+        },
+        "notes": []
+      },
+      {
+        "order": 5,
+        "type": "Cross",
+        "description": "CROSS joins the current context with the right-hand collection.",
+        "left": "customers.WHERE(market_segment == 'BUILDING').orders",
+        "right": "suppliers.WHERE(account_balance > 0).supply_records.WHERE(supply_cost > 10)",
+        "debug": {
+          "available_terms": {
+            "expressions": [
+              "available_quantity",
+              "comment",
+              "part_key",
+              "supplier_key",
+              "supply_cost"
+            ],
+            "collections": [
+              "lines",
+              "part",
+              "supplier"
+            ]
+          }
+        },
+        "notes": [
+          "Each row pairs a row from 'orders' with a row from 'supply_records'. Right-side expressions are accessible in the CROSS context; left-side terms defined with CALCULATE may also be accessible from the parent context."
+        ]
+      }
+    ],
+    "schema": {
+      "source_collection": "customers",
+      "available_expressions": [
+        "available_quantity",
+        "comment",
+        "part_key",
+        "supplier_key",
+        "supply_cost"
+      ],
+      "output_columns": [],
+      "column_types": {},
+      "ordering": [],
+      "limit": null
+    }
+  },
+  "explain_output_md": "cross_step_filtered_navigation.md"
+}

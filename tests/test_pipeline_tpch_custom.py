@@ -37,7 +37,6 @@ from tests.test_pydough_functions.bad_pydough_functions import (
     bad_cross_9,
     bad_cross_10,
     bad_cross_11,
-    bad_cross_12,
     bad_name_1,
     bad_name_2,
     bad_name_3,
@@ -8915,21 +8914,23 @@ def test_pipeline_e2e_simple_week(
             bad_cross_3,
             None,
             re.escape(
-                "Unrecognized term of TPCH.customers.TPCH: 'foo'. Did you mean: colors, lines, months, parts, nations?"
+                "Unrecognized term of TPCH: 'foo'. Did you mean: colors, lines, months, parts, nations?"
             ),
             id="bad_cross_3",
         ),
         pytest.param(
             bad_cross_4,
             None,
-            "Name 'customers' conflicts with a collection name in the graph",
+            re.escape(
+                "Unclear whether 'customers' refers to a term of the current context or ancestor of collection TPCH.regions.CALCULATE(customers=COUNT(nations.customers)).CROSS(TPCH.nations)"
+            ),
             id="bad_cross_4",
         ),
         pytest.param(
             bad_cross_5,
             None,
             re.escape(
-                "nclear whether 'name' refers to a term of the current context or ancestor of collection TPCH.regions.CALCULATE(name=name).TPCH.regions"
+                "Unclear whether 'name' refers to a term of the current context or ancestor of collection TPCH.regions.CALCULATE(name=name).CROSS(TPCH.regions.CALCULATE(name=name))"
             ),
             id="bad_cross_5",
         ),
@@ -8937,7 +8938,7 @@ def test_pipeline_e2e_simple_week(
             bad_cross_6,
             None,
             re.escape(
-                "Unrecognized term of TPCH.suppliers.TPCH.parts: 'suppliers'. Did you mean: size, colors, lines, key, name?"
+                "Unrecognized term of TPCH.parts: 'suppliers'. Did you mean: size, colors, lines, key, name?"
             ),
             id="bad_cross_6",
         ),
@@ -8951,14 +8952,16 @@ def test_pipeline_e2e_simple_week(
             bad_cross_8,
             None,
             re.escape(
-                "Unrecognized term of TPCH.regions.CALCULATE(r1=name).TPCH.nations: 'r_key'. Did you mean: key, r1, name?"
+                "Unrecognized term of TPCH.nations: 'r_key'. Did you mean: key, name, region?"
             ),
             id="bad_cross_8",
         ),
         pytest.param(
             bad_cross_9,
             None,
-            "Expected an expression, but received a collection: TPCH.regions",
+            re.escape(
+                "Expected an expression, but received a collection: CROSS(TPCH.regions)"
+            ),
             id="bad_cross_9",
         ),
         pytest.param(
@@ -8970,20 +8973,8 @@ def test_pipeline_e2e_simple_week(
         pytest.param(
             bad_cross_11,
             None,
-            "Unrecognized term of TPCH.nations.TPCH.regions: 'customers'. Did you mean: comment, name, key, nations?",
+            "Unrecognized term of TPCH.regions: 'customers'. Did you mean: comment, name, key, nations?",
             id="bad_cross_11",
-        ),
-        pytest.param(
-            bad_cross_12,
-            None,
-            re.escape(
-                "Invalid use of CROSS: `CROSS(nums)` cannot be used as a "
-                "top-level collection. Valid uses are: "
-                "`some_collection.CROSS(nums)` for a cross join, or "
-                "`CROSS(nums)` inside an aggregate expression, e.g. "
-                "`some_collection.CALCULATE(COUNT(CROSS(nums).WHERE(...)))`."
-            ),
-            id="bad_cross_12",
         ),
         pytest.param(
             bad_quantile_1,

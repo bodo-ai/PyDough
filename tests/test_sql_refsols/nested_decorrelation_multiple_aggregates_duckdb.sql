@@ -4,14 +4,18 @@ WITH _t1 AS (
   FROM main.nation
   WHERE
     n_nationkey <= 4
-), _s3 AS (
+), _s4 AS (
   SELECT
-    l_orderkey,
-    SUM(l_extendedprice) AS sum_l_extendedprice
-  FROM main.lineitem
+    lineitem.l_orderkey,
+    SUM(lineitem.l_extendedprice) AS sum_l_extendedprice
+  FROM main.orders AS orders
+  JOIN main.lineitem AS lineitem
+    ON lineitem.l_orderkey = orders.o_orderkey
+  WHERE
+    orders.o_orderkey = 1
   GROUP BY
     1
-), _s5 AS (
+), _s3 AS (
   SELECT
     l_partkey,
     COUNT(*) AS n_rows
@@ -21,24 +25,23 @@ WITH _t1 AS (
 ), _s7 AS (
   SELECT
     lineitem.l_orderkey,
-    SUM(_s5.n_rows) AS sum_n_rows
-  FROM main.lineitem AS lineitem
-  LEFT JOIN _s5 AS _s5
-    ON _s5.l_partkey = lineitem.l_partkey
+    ANY_VALUE(_s4.sum_l_extendedprice) AS anything_sum_l_extendedprice,
+    SUM(_s3.n_rows) AS sum_n_rows
+  FROM _s4 AS _s4
+  JOIN main.lineitem AS lineitem
+    ON _s4.l_orderkey = lineitem.l_orderkey
+  LEFT JOIN _s3 AS _s3
+    ON _s3.l_partkey = lineitem.l_partkey
   GROUP BY
     1
 ), _s9 AS (
   SELECT
-    COALESCE(SUM(_s3.sum_l_extendedprice), 0) AS sum_order_value,
+    COALESCE(SUM(_s7.anything_sum_l_extendedprice), 0) AS sum_order_value,
     COALESCE(SUM(_s7.sum_n_rows), 0) AS sum_part_usage_score,
     _t4.n_nationkey
   FROM _t1 AS _t4
-  JOIN main.orders AS orders
-    ON _t4.n_nationkey >= orders.o_orderkey AND orders.o_orderkey = 1
-  JOIN _s3 AS _s3
-    ON _s3.l_orderkey = orders.o_orderkey
   JOIN _s7 AS _s7
-    ON _s7.l_orderkey = orders.o_orderkey
+    ON _s7.l_orderkey <= _t4.n_nationkey
   GROUP BY
     3
 )

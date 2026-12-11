@@ -3,16 +3,21 @@ WITH _s4 AS (
     r_name,
     r_regionkey
   FROM tpch.region
+), _s3 AS (
+  SELECT
+    nation.n_name,
+    _s0.r_name
+  FROM _s4 AS _s0
+  JOIN tpch.nation AS nation
+    ON _s0.r_regionkey = nation.n_regionkey
 ), _s5 AS (
   SELECT
-    _s0.r_regionkey,
+    _s2.r_regionkey,
     COUNT(*) AS n_rows
-  FROM _s4 AS _s0
-  JOIN _s4 AS _s1
-    ON _s0.r_name <> _s1.r_name
-  JOIN tpch.nation AS nation
-    ON SUBSTRING(_s0.r_name, 1, 1) = SUBSTRING(nation.n_name, 1, 1)
-    AND _s1.r_regionkey = nation.n_regionkey
+  FROM _s4 AS _s2
+  JOIN _s3 AS _s3
+    ON SUBSTRING(_s2.r_name, 1, 1) = SUBSTRING(_s3.n_name, 1, 1)
+    AND _s2.r_name <> _s3.r_name
   GROUP BY
     1
 )

@@ -1,6 +1,6 @@
 ## Key Facts
 
-- **Source collection:** `nations`
+- **Source collection:** `scores`
 - **Limit:** none
 - **Data filters:** none
 
@@ -25,12 +25,12 @@ Accesses user-generated DataFrame collection 'scores' (5 row(s), columns: row_id
 
 ### Step 3 — Cross
 
-CROSS join: every row of 'scores' paired with every row of 'nations'.
+CROSS joins the current context with the right-hand collection.
 
 - Left: `scores`
 - Right: `nations`
 
-> Each row now represents a unique combination of 'scores' × 'nations'. After CROSS, only 'nations' terms are directly accessible as expressions; 'scores' terms were available before the CROSS.
+> Each row pairs a row from 'scores' with a row from 'nations'. Right-side expressions are accessible in the CROSS context; left-side terms defined with CALCULATE may also be accessible from the parent context.
 
 ### Step 4 — Calculate
 
@@ -41,7 +41,7 @@ Adds computed expressions to the collection.
 
 ## Schema
 
-- **Source collection:** `nations`
+- **Source collection:** `scores`
 - **Output columns:** `name` (string)
 - **Ordering:** _(none)_
 - **Limit:** _(none)_

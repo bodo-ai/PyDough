@@ -24,6 +24,7 @@ from pydough.qdag import (
     BackReferenceExpression,
     Calculate,
     ChildOperator,
+    Cross,
     GlobalContext,
     OrderBy,
     PartitionBy,
@@ -41,7 +42,6 @@ from pydough.qdag.collections.user_collection_qdag import (
     PyDoughUserGeneratedCollectionQDag,
 )
 from pydough.unqualified import (
-    UnqualifiedCross,
     UnqualifiedNode,
     display_raw,
 )
@@ -325,25 +325,11 @@ def explain_unqualified(
                     "This node is a reference to the global context for the entire graph. An operation must be done onto this node (e.g. a CALCULATE or accessing a collection) before it can be executed."
                 )
             case TableCollection():
-                # UnqualifiedCross qualifies to TableCollection (identity is
-                # lost after qualification), so detect it via the original
-                # unqualified node.
-                if isinstance(node, UnqualifiedCross):
-                    left_desc = display_raw(node._parcel[0])
-                    right_desc = display_raw(node._parcel[1])
-                    lines.append(
-                        "This node is a CROSS join: every row of the left "
-                        "collection is paired with every row of the right "
-                        "collection."
-                    )
-                    lines.append(f"Left: {left_desc}")
-                    lines.append(f"Right: {right_desc}")
-                else:
-                    collection_name = qualified_node.collection.name
-                    lines.append(
-                        f"This node, specifically, accesses the collection {collection_name}.\n"
-                        f"Call pydough.explain(graph['{collection_name}']) to learn more about this collection."
-                    )
+                collection_name = qualified_node.collection.name
+                lines.append(
+                    f"This node, specifically, accesses the collection {collection_name}.\n"
+                    f"Call pydough.explain(graph['{collection_name}']) to learn more about this collection."
+                )
             case SubCollection():
                 collection_name = qualified_node.subcollection_property.collection.name
                 property_name = qualified_node.subcollection_property.name
@@ -369,6 +355,14 @@ def explain_unqualified(
                 )
             case PyDoughUserGeneratedCollectionQDag():
                 lines.extend(qualified_node.collection.to_explanation(verbose))
+            case Cross():
+                lines.append(
+                    "This node is a CROSS join: every row of the left "
+                    "collection is paired with every row of the right "
+                    "collection."
+                )
+                lines.append(f"Left: {qualified_node.ancestor_context.to_string()}")
+                lines.append(f"Right: {qualified_node.child.to_string()}")
             case ChildOperator():
                 if len(qualified_node.children):
                     lines.append(

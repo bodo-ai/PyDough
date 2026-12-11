@@ -26,6 +26,7 @@ from pydough.qdag import (
     ChildReferenceExpression,
     CollationExpression,
     ColumnProperty,
+    Cross,
     Explode,
     ExpressionFunctionCall,
     GlobalContext,
@@ -70,6 +71,7 @@ from .hybrid_filter_merger import HybridFilterMerger
 from .hybrid_operations import (
     HybridCalculate,
     HybridCollectionAccess,
+    HybridCross,
     HybridExplode,
     HybridFilter,
     HybridLimit,
@@ -404,6 +406,9 @@ class HybridTranslator:
                         cannot_filter |= self.qdag_expr_contains_window(expr)
                 case PartitionBy():
                     reference_types.add(ConnectionType.AGGREGATION)
+                case Cross():
+                    reference_types.add(ConnectionType.SINGULAR_ONLY_MATCH)
+
             # Combine the various references to the child to identify the type
             # of connection and add the child. If it already exists, the index
             # of the existing child will be used instead, but the connection
@@ -1342,6 +1347,9 @@ class HybridTranslator:
             case HybridUserGeneratedCollection():
                 # A user-generated collection does not need to be joined to its parent
                 join_keys = []
+            case HybridCross():
+                # A cross join does not need to be joined to its parent
+                join_keys = []
             case _:
                 raise NotImplementedError(f"{operation.__class__.__name__}")
         if join_keys is not None:
@@ -1597,29 +1605,29 @@ class HybridTranslator:
                         HybridLimit(hybrid.pipeline[-1], node.records_to_keep)
                     )
                 return hybrid
+            case Cross():
+                hybrid = self.make_hybrid_tree(
+                    node.ancestor_context, parent, is_aggregate
+                )
+                child_tree: HybridTree = self.make_hybrid_tree(node.child, None, False)
+                cross: HybridCross = HybridCross(child_tree, node.child)
+                successor_hybrid = HybridTree(
+                    cross, dict.fromkeys(child_tree.ancestral_mapping, 0)
+                )
+                # Add a dummy no-op after the CROSS to ensure a
+                # buffer in the max_steps for other children.
+                successor_hybrid.add_operation(
+                    HybridNoop(successor_hybrid.pipeline[-1])
+                )
+                successor_hybrid.add_child(
+                    child_tree, ConnectionType.SINGULAR_ONLY_MATCH, 0, 1
+                )
+                hybrid.add_successor(successor_hybrid)
+                return successor_hybrid
             case PyDoughUserGeneratedCollectionQDag():
                 # A user-generated collection is a special case of a collection
                 # access that is not a sub-collection, but rather a user-defined
                 # collection that is defined in the PyDough user collections.
-                #
-                # Detect standalone CROSS(var) at the top level: the ancestor
-                # is a ChildOperatorChildAccess (produced by _ROOT.CROSS(var))
-                # but there is no parent hybrid tree to attach to.
-                # This happens when a user writes `CROSS(my_table)` without a
-                # left-hand side, which is always equivalent to just `my_table`.
-                if (
-                    isinstance(node.ancestor_context, ChildOperatorChildAccess)
-                    and parent is None
-                ):
-                    raise PyDoughSQLException(
-                        f"Invalid use of CROSS: `CROSS({node.collection.name})` "
-                        f"cannot be used as a top-level collection. "
-                        f"Valid uses are: `some_collection.CROSS({node.collection.name})` "
-                        f"for a cross join, or `CROSS({node.collection.name})` inside "
-                        f"an aggregate expression, e.g. "
-                        f"`some_collection.CALCULATE("
-                        f"COUNT(CROSS({node.collection.name}).WHERE(...)))`."
-                    )
                 hybrid_collection = HybridUserGeneratedCollection(node)
                 # Create a new hybrid tree for the user-generated collection.
                 successor_hybrid = HybridTree(hybrid_collection, {})
@@ -1681,6 +1689,8 @@ class HybridTranslator:
                         source: HybridTree = parent
                         if isinstance(source.pipeline[0], HybridPartitionChild):
                             source = source.pipeline[0].subtree
+                        if isinstance(source.pipeline[0], HybridCross):
+                            source = source.pipeline[0].child
                         if len(source.children) == 0:
                             # This happens when a PARTITION (or its
                             # underlying child data) is referenced by name
@@ -1740,6 +1750,22 @@ class HybridTranslator:
                         # is a global context, which means that the child is
                         # a separate top-level computation (hybrid tree).
                         successor_hybrid = HybridTree(HybridRoot(), {})
+                    case Cross():
+                        child_tree = self.make_hybrid_tree(
+                            node.child_access.child, None, False
+                        )
+                        cross = HybridCross(child_tree, node.child_access.child)
+                        successor_hybrid = HybridTree(
+                            cross, dict.fromkeys(child_tree.ancestral_mapping, 0)
+                        )
+                        # Add a dummy no-op after the CROSS to ensure a
+                        # buffer in the max_steps for other children.
+                        successor_hybrid.add_operation(
+                            HybridNoop(successor_hybrid.pipeline[-1])
+                        )
+                        successor_hybrid.add_child(
+                            child_tree, ConnectionType.SINGULAR_ONLY_MATCH, 0, 1
+                        )
                     case PyDoughUserGeneratedCollectionQDag():
                         # A user-generated collection is a special case of a collection
                         # access that is not a sub-collection, but rather a user-defined

@@ -1,6 +1,6 @@
 ## Key Facts
 
-- **Source collection:** `nations`
+- **Source collection:** `r`
 - **Limit:** none
 - **Data filters:** none
 
@@ -24,12 +24,12 @@ Accesses user-generated range collection 'r' (range(1, 4), column 'n').
 
 ### Step 3 — Cross
 
-CROSS join: every row of 'r' paired with every row of 'nations'.
+CROSS joins the current context with the right-hand collection.
 
 - Left: `r`
 - Right: `nations`
 
-> Each row now represents a unique combination of 'r' × 'nations'. After CROSS, only 'nations' terms are directly accessible as expressions; 'r' terms were available before the CROSS.
+> Each row pairs a row from 'r' with a row from 'nations'. Right-side expressions are accessible in the CROSS context; left-side terms defined with CALCULATE may also be accessible from the parent context.
 
 ### Step 4 — Calculate
 
@@ -40,7 +40,7 @@ Adds computed expressions to the collection.
 
 ## Schema
 
-- **Source collection:** `nations`
+- **Source collection:** `r`
 - **Output columns:** `name` (string)
 - **Ordering:** _(none)_
 - **Limit:** _(none)_

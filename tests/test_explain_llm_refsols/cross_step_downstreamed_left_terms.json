@@ -1,0 +1,123 @@
+{
+  "pydough": "result = nations.CALCULATE(left_label=name).CROSS(regions)",
+  "explain_output": {
+    "error": false,
+    "query_summary": "Pairs every 'nations.CALCULATE(left_label=name)' row with every 'regions' row, selecting left_label.",
+    "steps": [
+      {
+        "order": 1,
+        "type": "GlobalContext",
+        "description": "Entry point: the graph-level context.",
+        "debug": {
+          "available_terms": {
+            "expressions": [],
+            "collections": [
+              "colors",
+              "customers",
+              "lines",
+              "months",
+              "nations",
+              "order_priorities",
+              "orders",
+              "parts",
+              "regions",
+              "suppliers",
+              "supply_records"
+            ]
+          }
+        },
+        "notes": []
+      },
+      {
+        "order": 2,
+        "type": "TableCollection",
+        "description": "Accesses the 'nations' collection.",
+        "collection": "nations",
+        "debug": {
+          "available_terms": {
+            "expressions": [
+              "comment",
+              "key",
+              "name",
+              "region_key"
+            ],
+            "collections": [
+              "customers",
+              "region",
+              "suppliers"
+            ]
+          }
+        },
+        "notes": []
+      },
+      {
+        "order": 3,
+        "type": "Calculate",
+        "description": "Adds computed expressions to the collection.",
+        "terms": [
+          "left_label"
+        ],
+        "term_details": {
+          "left_label": {
+            "kind": "Reference",
+            "term_name": "name"
+          }
+        },
+        "debug": {
+          "available_terms": {
+            "expressions": [
+              "comment",
+              "key",
+              "left_label",
+              "name",
+              "region_key"
+            ],
+            "collections": [
+              "customers",
+              "region",
+              "suppliers"
+            ]
+          }
+        },
+        "notes": []
+      },
+      {
+        "order": 4,
+        "type": "Cross",
+        "description": "CROSS joins the current context with the right-hand collection.",
+        "left": "nations.CALCULATE(left_label=name)",
+        "right": "regions",
+        "debug": {
+          "available_terms": {
+            "expressions": [
+              "comment",
+              "key",
+              "left_label",
+              "name"
+            ],
+            "collections": [
+              "nations"
+            ]
+          }
+        },
+        "notes": [
+          "Each row pairs a row from 'nations' with a row from 'regions'. Right-side expressions are accessible in the CROSS context; left-side terms defined with CALCULATE may also be accessible from the parent context."
+        ]
+      }
+    ],
+    "schema": {
+      "source_collection": "nations",
+      "available_expressions": [
+        "comment",
+        "key",
+        "left_label",
+        "name"
+      ],
+      "output_columns": [],
+      "column_types": {},
+      "ordering": [],
+      "limit": null
+    }
+  },
+  "explain_output_md": "cross_step_downstreamed_left_terms.md"
+}

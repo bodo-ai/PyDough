@@ -1,7 +1,6 @@
 from functools import cache
 
 from pydough.errors import PyDoughQDAGException
-from pydough.qdag import PyDoughCollectionQDAG
 from pydough.qdag.abstract_pydough_qdag import PyDoughQDAG
 from pydough.qdag.expressions.back_reference_expression import BackReferenceExpression
 from pydough.qdag.expressions.reference import Reference
@@ -9,6 +8,9 @@ from pydough.types import NumericType
 from pydough.user_collections.user_collections import PyDoughUserGeneratedCollection
 
 from .child_access import ChildAccess
+from .collection_qdag import PyDoughCollectionQDAG
+
+__all__ = ["PyDoughUserGeneratedCollectionQDag"]
 
 
 class PyDoughUserGeneratedCollectionQDag(ChildAccess):

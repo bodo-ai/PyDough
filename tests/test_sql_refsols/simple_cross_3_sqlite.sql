@@ -7,17 +7,17 @@ WITH _s1 AS (
 )
 SELECT
   MAX(_s1.n_name) AS supplier_nation,
-  MAX(_s5.n_name) AS customer_nation,
+  MAX(_s3.n_name) AS customer_nation,
   COUNT(*) AS nation_combinations
 FROM tpch.region AS region
 JOIN _s1 AS _s1
   ON _s1.n_regionkey = region.r_regionkey
 JOIN tpch.region AS region_2
   ON region_2.r_name = 'AMERICA'
-JOIN _s1 AS _s5
-  ON _s5.n_regionkey = region_2.r_regionkey
+JOIN _s1 AS _s3
+  ON _s3.n_regionkey = region_2.r_regionkey
 JOIN tpch.customer AS customer
-  ON _s5.n_nationkey = customer.c_nationkey AND customer.c_acctbal < 0
+  ON _s3.n_nationkey = customer.c_nationkey AND customer.c_acctbal < 0
 JOIN tpch.orders AS orders
   ON CAST(STRFTIME('%Y', orders.o_orderdate) AS INTEGER) = 1992
   AND CAST(STRFTIME('%m', orders.o_orderdate) AS INTEGER) = 4
@@ -31,6 +31,5 @@ WHERE
   region.r_name = 'ASIA'
 GROUP BY
   _s1.n_nationkey,
-  _s5.n_nationkey,
-  region.r_regionkey,
-  region_2.r_regionkey
+  _s3.n_nationkey,
+  region.r_regionkey

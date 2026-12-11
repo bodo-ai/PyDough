@@ -86,6 +86,7 @@ from .hybrid_operations import (
     HybridCalculate,
     HybridChildPullUp,
     HybridCollectionAccess,
+    HybridCross,
     HybridExplode,
     HybridFilter,
     HybridLimit,
@@ -834,7 +835,7 @@ class RelTranslation:
             if (
                 isinstance(hybrid.pipeline[0], HybridChildPullUp)
                 and hybrid.pipeline[0].child_idx == child_idx
-            ):
+            ) or (isinstance(hybrid.pipeline[0], HybridCross) and child_idx == 0):
                 continue
             if pipeline_idx == (child.max_steps - 1):
                 self.stack.append(context)
@@ -1498,6 +1499,86 @@ class RelTranslation:
                 new_expressions[shifted_expr] = column_ref
         return TranslationOutput(context.relational_node, new_expressions)
 
+    def translate_cross(self, node: HybridCross, context: TranslationOutput | None):
+        """
+        Converts a HybridCross node into a relational node by performing a cross
+        join between the current context (the left side) and the child tree
+        (the right side). The resulting relational node represents the cross
+        join of the two sides, and the expressions are updated to reflect the
+        new context.
+        """
+        # Derive the relational tree for the right side
+        child_result: TranslationOutput = self.rel_translation(
+            node.child, len(node.child.pipeline) - 1
+        )
+
+        new_expressions: dict[HybridExpr, ColumnReference] = {}
+        ref_expr: HybridExpr
+        child_expr: HybridExpr
+
+        # Special case: if there is no left side, the cross join is just the
+        # right side. This happens when the cross join is at the top level of a
+        # child context, meaning the cross join will occur when the child is
+        # joined to the parent.
+        if context is None:
+            for name in node.terms:
+                ref_expr = HybridRefExpr(name, node.terms[name].typ)
+                if name in node.child.pipeline[-1].terms:
+                    child_expr = node.child.retrieve_term(name, 0)
+                    child_expr = HybridRefExpr(name, child_expr.typ)
+                else:
+                    back_idx: int = node.child.ancestral_mapping[name]
+                    child_expr = node.child.retrieve_term(name, back_idx)
+                    child_expr = HybridBackRefExpr(name, back_idx, child_expr.typ)
+                new_expressions[ref_expr] = child_result.expressions[child_expr]
+            return TranslationOutput(child_result.relational_node, new_expressions)
+
+        # Build the new join node without any join conditions, and with the
+        # new columns dictionary empty as it will be populated next.
+        new_columns: dict[str, RelationalExpression] = {}
+        new_node: Join = Join(
+            [
+                context.relational_node if context is not None else None,
+                child_result.relational_node,
+            ],
+            RelationalExpression.form_conjunction([]),
+            JoinType.INNER,
+            new_columns,
+            JoinCardinality.PLURAL_ACCESS,
+            JoinCardinality.PLURAL_ACCESS,
+        )
+
+        # Add all the columns from the left side to the new columns.
+        lhs_name: str | None = new_node.default_input_aliases[0]
+        for expr, column_ref in context.expressions.items():
+            shifted_expr: HybridExpr | None = expr.shift_back(1)
+            if shifted_expr is not None:
+                new_expressions[shifted_expr] = column_ref
+                new_columns[column_ref.name] = ColumnReference(
+                    column_ref.name, column_ref.data_type, lhs_name
+                )
+
+        # Add all the columns from the right side to the new columns, renaming
+        # collisions as-needed.
+        rhs_name: str | None = new_node.default_input_aliases[1]
+        for name in node.terms:
+            ref_expr = HybridRefExpr(name, node.terms[name].typ)
+            if name in node.child.pipeline[-1].terms:
+                child_expr = node.child.retrieve_term(name, 0)
+                child_expr = HybridRefExpr(name, child_expr.typ)
+            else:
+                back_idx = node.child.ancestral_mapping[name]
+                child_expr = node.child.retrieve_term(name, back_idx)
+                child_expr = HybridBackRefExpr(name, back_idx, child_expr.typ)
+            rhs_ref: ColumnReference = child_result.expressions[child_expr]
+            new_name: str = self.get_column_name(name, new_columns)
+            new_columns[new_name] = ColumnReference(
+                rhs_ref.name, rhs_ref.data_type, rhs_name
+            )
+            new_expressions[ref_expr] = ColumnReference(new_name, rhs_ref.data_type)
+
+        return TranslationOutput(new_node, new_expressions)
+
     def build_user_generated_table(
         self, node: HybridUserGeneratedCollection
     ) -> TranslationOutput:
@@ -1662,6 +1743,8 @@ class RelTranslation:
             case HybridRoot():
                 assert context is not None, "Malformed HybridTree pattern."
                 result = self.translate_hybridroot(context)
+            case HybridCross():
+                result = self.translate_cross(operation, context)
             case HybridUserGeneratedCollection():
                 # Account for cases where there is no ancestor preceding the
                 # generated collection

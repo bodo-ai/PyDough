@@ -1,12 +1,12 @@
-WITH _t3 AS (
+WITH _t2 AS (
   SELECT
     o_orderdate
   FROM main.orders
 ), _s0 AS (
   SELECT
     MIN(o_orderdate) AS min_o_orderdate
-  FROM _t3
-), _s2 AS (
+  FROM _t2
+), _s4 AS (
   SELECT
     CAST((
       DATE_DIFF(
@@ -27,50 +27,43 @@ WITH _t3 AS (
     AND orders.o_orderstatus = 'F'
   GROUP BY
     1
-), _s3 AS (
+), _s2 AS (
   SELECT
     MIN(o_orderdate) AS min_o_orderdate
-  FROM _t3
-), _t0 AS (
+  FROM _t2
+), _s5 AS (
   SELECT
     CAST((
       DATE_DIFF(
         'DAY',
-        CAST(_s3.min_o_orderdate AS DATE) - CAST(DAYOFWEEK(_s3.min_o_orderdate) AS INT),
+        CAST(_s2.min_o_orderdate AS DATE) - CAST(DAYOFWEEK(_s2.min_o_orderdate) AS INT),
         CAST(lineitem.l_receiptdate AS DATE) - CAST(DAYOFWEEK(lineitem.l_receiptdate) AS INT)
       )
     ) / 7 AS BIGINT) AS line_wk,
-    _s2.ord_wk,
-    ANY_VALUE(_s2.n_rows) AS anything_n_rows,
     COUNT(*) AS n_rows
   FROM _s2 AS _s2
-  CROSS JOIN _s3 AS _s3
   JOIN main.lineitem AS lineitem
     ON CAST(DATE_DIFF(
       'DAY',
-      CAST(_s3.min_o_orderdate AS DATE) - CAST(DAYOFWEEK(_s3.min_o_orderdate) AS INT),
+      CAST(_s2.min_o_orderdate AS DATE) - CAST(DAYOFWEEK(_s2.min_o_orderdate) AS INT),
       CAST(lineitem.l_receiptdate AS DATE) - CAST(DAYOFWEEK(lineitem.l_receiptdate) AS INT)
     ) / 7 AS BIGINT) < 10
     AND EXTRACT(YEAR FROM CAST(lineitem.l_receiptdate AS TIMESTAMP)) = 1992
-    AND _s2.ord_wk = CAST(DATE_DIFF(
-      'DAY',
-      CAST(_s3.min_o_orderdate AS DATE) - CAST(DAYOFWEEK(_s3.min_o_orderdate) AS INT),
-      CAST(lineitem.l_receiptdate AS DATE) - CAST(DAYOFWEEK(lineitem.l_receiptdate) AS INT)
-    ) / 7 AS BIGINT)
     AND lineitem.l_returnflag = 'R'
     AND lineitem.l_shipmode = 'RAIL'
   GROUP BY
-    1,
-    2
+    1
 )
 SELECT
-  ord_wk AS wk,
-  n_rows AS n_lines,
-  anything_n_rows AS n_orders,
+  _s4.ord_wk AS wk,
+  _s5.n_rows AS n_lines,
+  _s4.n_rows AS n_orders,
   ROUND(
-    SUM(n_rows) OVER (ORDER BY line_wk ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) / SUM(anything_n_rows) OVER (ORDER BY ord_wk ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW),
+    SUM(_s5.n_rows) OVER (ORDER BY _s5.line_wk ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) / SUM(_s4.n_rows) OVER (ORDER BY _s4.ord_wk ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW),
     4
   ) AS lpo
-FROM _t0
+FROM _s4 AS _s4
+JOIN _s5 AS _s5
+  ON _s4.ord_wk = _s5.line_wk
 ORDER BY
   1 NULLS FIRST

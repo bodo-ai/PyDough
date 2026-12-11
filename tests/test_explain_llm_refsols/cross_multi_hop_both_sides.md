@@ -1,13 +1,13 @@
 ## Key Facts
 
-- **Source collection:** `suppliers`
-- **Output collection:** `supply_records`
+- **Source collection:** `customers`
+- **Output collection:** `orders`
 - **Limit:** none
 - **Data filters:** none
 
 ## Query Summary
 
-Pairs every 'orders' row with every 'suppliers' row, then navigates to 'orders' then 'supply_records'.
+Pairs every 'customers.orders' row with every 'suppliers.supply_records' row, then navigates to 'orders'.
 
 ## Steps
 
@@ -30,22 +30,16 @@ Traverses the 'orders' relationship from 'customers' to 'orders'.
 
 ### Step 4 — Cross
 
-CROSS join: every row of 'orders' paired with every row of 'suppliers'.
+CROSS joins the current context with the right-hand collection.
 
-- Left: `orders`
-- Right: `suppliers`
+- Left: `customers.orders`
+- Right: `suppliers.supply_records`
 
-> Each row now represents a unique combination of 'orders' × 'suppliers'. After CROSS, only 'suppliers' terms are directly accessible as expressions; 'orders' terms were available before the CROSS.
-
-### Step 5 — SubCollection
-
-Traverses the 'supply_records' relationship from 'suppliers' to 'supply_records'.
-
-- `suppliers` → `supply_records` via `supply_records`
+> Each row pairs a row from 'orders' with a row from 'supply_records'. Right-side expressions are accessible in the CROSS context; left-side terms defined with CALCULATE may also be accessible from the parent context.
 
 ## Schema
 
-- **Source collection:** `suppliers`
+- **Source collection:** `customers`
 - **Output columns:** _(none)_
 - **Ordering:** _(none)_
 - **Limit:** _(none)_

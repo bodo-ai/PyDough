@@ -10,77 +10,68 @@ WITH "_t1" AS (
   FROM MAIN.PRODUCTS
   WHERE
     PR_NAME = 'AmethystCopper-I'
-), "_t5" AS (
+), "_t4" AS (
   SELECT
     PR_NAME,
     PR_RELEASE
   FROM MAIN.PRODUCTS
   WHERE
     PR_NAME = 'AmethystCopper-I'
-), "_s5" AS (
+), "_s1" AS (
   SELECT
     CA_DT
   FROM MAIN.CALENDAR
-), "_s7" AS (
+), "_s3" AS (
   SELECT DISTINCT
-    TRUNC(CAST("_s5".CA_DT AS DATE), 'YEAR') AS START_OF_YEAR,
-    "_t4".CO_NAME
-  FROM "_t1" "_t4"
-  CROSS JOIN "_t5" "_t5"
-  JOIN "_s5" "_s5"
-    ON "_s5".CA_DT < ADD_MONTHS(CAST("_t5".PR_RELEASE AS DATE), 24)
-    AND "_s5".CA_DT >= "_t5".PR_RELEASE
+    TRUNC(CAST("_s1".CA_DT AS DATE), 'YEAR') AS START_OF_YEAR
+  FROM "_t4" "_t4"
+  JOIN "_s1" "_s1"
+    ON "_s1".CA_DT < ADD_MONTHS(CAST("_t4".PR_RELEASE AS DATE), 24)
+    AND "_s1".CA_DT >= "_t4".PR_RELEASE
+), "_s9" AS (
+  SELECT DISTINCT
+    TRUNC(CAST("_s7".CA_DT AS DATE), 'YEAR') AS START_OF_YEAR
+  FROM "_t4" "_t9"
+  JOIN "_s1" "_s7"
+    ON "_s7".CA_DT < ADD_MONTHS(CAST("_t9".PR_RELEASE AS DATE), 24)
+    AND "_s7".CA_DT >= "_t9".PR_RELEASE
 ), "_s15" AS (
-  SELECT DISTINCT
-    TRUNC(CAST("_s13".CA_DT AS DATE), 'YEAR') AS START_OF_YEAR,
-    "_t10".CO_NAME
-  FROM "_t1" "_t10"
-  CROSS JOIN "_t5" "_t11"
-  JOIN "_s5" "_s13"
-    ON "_s13".CA_DT < ADD_MONTHS(CAST("_t11".PR_RELEASE AS DATE), 24)
-    AND "_s13".CA_DT >= "_t11".PR_RELEASE
-), "_s21" AS (
   SELECT
-    "_s19".CA_DT,
-    "_t12".CO_NAME
-  FROM "_t1" "_t12"
-  CROSS JOIN "_t5" "_t13"
-  JOIN "_s5" "_s19"
-    ON "_s19".CA_DT < ADD_MONTHS(CAST("_t13".PR_RELEASE AS DATE), 24)
-    AND "_s19".CA_DT >= "_t13".PR_RELEASE
-), "_s29" AS (
+    "_s13".CA_DT
+  FROM "_t4" "_t10"
+  JOIN "_s1" "_s13"
+    ON "_s13".CA_DT < ADD_MONTHS(CAST("_t10".PR_RELEASE AS DATE), 24)
+    AND "_s13".CA_DT >= "_t10".PR_RELEASE
+), "_s23" AS (
   SELECT
-    "_t7".CO_NAME,
-    "_s15".START_OF_YEAR,
+    "_t6".CO_NAME,
+    "_s9".START_OF_YEAR,
     COUNT(*) AS N_ROWS
-  FROM "_t1" "_t7"
-  CROSS JOIN "_t2" "_t8"
-  LEFT JOIN "_s15" "_s15"
-    ON "_s15".CO_NAME = "_t7".CO_NAME
-  JOIN "_s21" "_s21"
-    ON "_s15".START_OF_YEAR = TRUNC(CAST("_s21".CA_DT AS DATE), 'YEAR')
-    AND "_s21".CO_NAME = "_t7".CO_NAME
+  FROM "_t1" "_t6"
+  CROSS JOIN "_t2" "_t7"
+  CROSS JOIN "_s9" "_s9"
+  JOIN "_s15" "_s15"
+    ON "_s9".START_OF_YEAR = TRUNC(CAST("_s15".CA_DT AS DATE), 'YEAR')
   JOIN MAIN.DEVICES DEVICES
-    ON "_s21".CA_DT = TRUNC(CAST(CAST(DEVICES.DE_PURCHASE_TS AS DATE) AS DATE), 'DD')
+    ON "_s15".CA_DT = TRUNC(CAST(CAST(DEVICES.DE_PURCHASE_TS AS DATE) AS DATE), 'DD')
   JOIN MAIN.PRODUCTS PRODUCTS
     ON DEVICES.DE_PRODUCT_ID = PRODUCTS.PR_ID AND PRODUCTS.PR_NAME = 'AmethystCopper-I'
   JOIN MAIN.COUNTRIES COUNTRIES
     ON COUNTRIES.CO_ID = DEVICES.DE_PURCHASE_COUNTRY_ID
-    AND COUNTRIES.CO_NAME = "_t7".CO_NAME
+    AND COUNTRIES.CO_NAME = "_t6".CO_NAME
   GROUP BY
-    "_t7".CO_NAME,
-    "_s15".START_OF_YEAR
+    "_t6".CO_NAME,
+    "_s9".START_OF_YEAR
 )
 SELECT
   "_t1".CO_NAME AS country_name,
-  "_s7".START_OF_YEAR AS start_of_year,
-  COALESCE("_s29".N_ROWS, 0) AS n_purchases
+  "_s3".START_OF_YEAR AS start_of_year,
+  COALESCE("_s23".N_ROWS, 0) AS n_purchases
 FROM "_t1" "_t1"
 CROSS JOIN "_t2" "_t2"
-LEFT JOIN "_s7" "_s7"
-  ON "_s7".CO_NAME = "_t1".CO_NAME
-LEFT JOIN "_s29" "_s29"
-  ON "_s29".CO_NAME = "_t1".CO_NAME AND "_s29".START_OF_YEAR = "_s7".START_OF_YEAR
+CROSS JOIN "_s3" "_s3"
+LEFT JOIN "_s23" "_s23"
+  ON "_s23".CO_NAME = "_t1".CO_NAME AND "_s23".START_OF_YEAR = "_s3".START_OF_YEAR
 ORDER BY
   1 NULLS FIRST,
   2 NULLS FIRST

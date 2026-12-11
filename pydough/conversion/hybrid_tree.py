@@ -29,6 +29,7 @@ from pydough.types import BooleanType, NumericType
 
 from .hybrid_connection import ConnectionType, HybridConnection
 from .hybrid_expressions import (
+    HybridBackRefExpr,
     HybridChildRefExpr,
     HybridCorrelExpr,
     HybridExpr,
@@ -41,6 +42,7 @@ from .hybrid_operations import (
     HybridCalculate,
     HybridChildPullUp,
     HybridCollectionAccess,
+    HybridCross,
     HybridExplode,
     HybridFilter,
     HybridLimit,
@@ -255,6 +257,41 @@ class HybridTree:
         """
         parent_height: int = 0 if self.parent is None else self.parent.get_tree_height()
         return parent_height + 1
+
+    def retrieve_term(self, name, height) -> HybridExpr:
+        """
+        Retrieves the term with the given name at the specified height in the hybrid tree.
+
+        Args:
+            `name`: the name of the term to retrieve.
+            `height`: the height at which to retrieve the term.
+
+        Returns:
+            The HybridExpr corresponding to the term at the specified height.
+        """
+        if height < 0:
+            raise ValueError(f"Height cannot be negative: {height}")
+        if isinstance(self.pipeline[0], HybridChildPullUp):
+            for term, ref in self.pipeline[0].pullup_remapping.items():
+                if (
+                    height == 0
+                    and isinstance(term, HybridRefExpr)
+                    and term.name == name
+                ):
+                    return ref
+                elif (
+                    isinstance(term, HybridBackRefExpr)
+                    and term.name == name
+                    and term.back_idx == height
+                ):
+                    return ref
+        if height == 0:
+            if name not in self.pipeline[-1].terms:
+                raise KeyError(f"Term '{name}' not found in hybrid tree")
+            return self.pipeline[-1].terms[name]
+        if self.parent is None:
+            raise KeyError("Tree does not have enough ancestors.")
+        return self.parent.retrieve_term(name, height - 1).shift_back(1)
 
     def add_operation(self, operation: HybridOperation) -> None:
         """
@@ -722,6 +759,9 @@ class HybridTree:
                 return self.children[0].subtree.infer_root_reverse_cardinality(context)
             case HybridPartitionChild():
                 return self.pipeline[0].subtree.infer_root_reverse_cardinality(context)
+            case HybridCross():
+                # Every row of a CROSS matches onto every row of its parent.
+                return JoinCardinality.PLURAL_ACCESS
             case _:
                 raise NotImplementedError(
                     f"Invalid start of pipeline: {self.pipeline[0].__class__.__name__}"
@@ -828,6 +868,9 @@ class HybridTree:
                 # underlying collection.
                 if not start_operation.user_collection.collection.always_exists():
                     return False
+            case HybridCross():
+                # Cross nodes always exist
+                pass
             case _:
                 raise NotImplementedError(
                     f"Invalid start of pipeline: {start_operation.__class__.__name__}"
@@ -925,6 +968,8 @@ class HybridTree:
                     self.pipeline[0].child_idx
                 ].subtree.is_reverse_singular():
                     return False
+            case HybridCross():
+                return False
             case HybridUserGeneratedCollection():
                 # Same reasoning as the table scan case: a generated
                 # collection below a non-root level is a cartesian
