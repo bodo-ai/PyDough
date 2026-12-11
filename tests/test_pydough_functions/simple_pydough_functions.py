@@ -4598,6 +4598,8 @@ def duplicate_top_k_merged_into_root():
         .TOP_K(5, by=(c1.ASC(), c2.ASC(), oid.ASC()))
         .ORDER_BY(c1.ASC(), oid.ASC())
     )
+
+
 def aggregate_join_two_sided_key():
     """
     Test aggregation with a calculated grouping key that references
