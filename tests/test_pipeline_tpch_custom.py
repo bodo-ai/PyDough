@@ -7163,6 +7163,99 @@ SQLITE_ONLY_SKIPPED_DIALECTS: set[str] = {
             PyDoughPandasTest(
                 "result = (\n"
                 "   customers\n"
+                "   .CALCULATE(\n"
+                "      n_nationkey=JOIN_STRINGS(' - ', nation.name, nation.region.name),\n"
+                "      region_name=nation.region.name,\n"
+                "   )\n"
+                "   .PARTITION(name='groups', by=(n_nationkey, region_name))\n"
+                "   .CALCULATE(\n"
+                "      n_nationkey,\n"
+                "      region_name,\n"
+                "      avg_balance=ROUND(AVG(customers.account_balance), 2),\n"
+                "   )\n"
+                "   .TOP_K(5, by=n_nationkey.ASC())\n"
+                ")",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "n_nationkey": [
+                            "ALGERIA - AFRICA",
+                            "ARGENTINA - AMERICA",
+                            "BRAZIL - AMERICA",
+                            "CANADA - AMERICA",
+                            "CHINA - ASIA",
+                        ],
+                        "region_name": [
+                            "AFRICA",
+                            "AMERICA",
+                            "AMERICA",
+                            "AMERICA",
+                            "ASIA",
+                        ],
+                        "avg_balance": [
+                            4442.70,
+                            4485.00,
+                            4471.02,
+                            4489.26,
+                            4438.95,
+                        ],
+                    }
+                ),
+                "project_join_transpose_name_collision_1",
+                order_sensitive=True,
+                # DuckDB, Trino, Postgres, and Databricks execution hit an
+                # unrelated, pre-existing ORDER BY/GROUP BY rendering
+                # limitation; see issue #664.
+                skipped_dialects={"DUCKDB", "TRINO", "POSTGRES", "DATABRICKS"},
+            ),
+            id="project_join_transpose_name_collision_1",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "result = (\n"
+                "   customers\n"
+                "   .CALCULATE(\n"
+                "      n_nationkey=JOIN_STRINGS(' - ', nation.name, nation.region.name),\n"
+                "   )\n"
+                "   .PARTITION(name='groups', by=n_nationkey)\n"
+                "   .CALCULATE(\n"
+                "      n_nationkey,\n"
+                "      avg_balance=ROUND(AVG(customers.account_balance), 2),\n"
+                "   )\n"
+                "   .TOP_K(5, by=n_nationkey.ASC())\n"
+                ")",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "n_nationkey": [
+                            "ALGERIA - AFRICA",
+                            "ARGENTINA - AMERICA",
+                            "BRAZIL - AMERICA",
+                            "CANADA - AMERICA",
+                            "CHINA - ASIA",
+                        ],
+                        "avg_balance": [
+                            4442.70,
+                            4485.00,
+                            4471.02,
+                            4489.26,
+                            4438.95,
+                        ],
+                    }
+                ),
+                "project_join_transpose_name_collision_2",
+                order_sensitive=True,
+                # DuckDB, Trino, Postgres, and Databricks execution hit an
+                # unrelated, pre-existing ORDER BY/GROUP BY rendering
+                # limitation; see issue #664.
+                skipped_dialects={"DUCKDB", "TRINO", "POSTGRES", "DATABRICKS"},
+            ),
+            id="project_join_transpose_name_collision_2",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "result = (\n"
+                "   customers\n"
                 "   .WHERE(account_balance < 0)\n"
                 "   .CALCULATE(cmkt=market_segment, cnam=name)\n"
                 "   .nation\n"
