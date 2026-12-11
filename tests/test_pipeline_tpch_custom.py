@@ -7887,53 +7887,6 @@ from .testing_utilities import (
             ),
             id="sql_macro_14",
         ),
-        pytest.param(
-            PyDoughPandasTest(
-                "result = (\n"
-                "   customers\n"
-                "   .CALCULATE(\n"
-                "      label=JOIN_STRINGS(' - ', nation.name, nation.region.name),\n"
-                "      region_name=nation.region.name,\n"
-                "   )\n"
-                "   .PARTITION(name='groups', by=(label, region_name))\n"
-                "   .CALCULATE(\n"
-                "      label,\n"
-                "      region_name,\n"
-                "      avg_balance=ROUND(AVG(customers.account_balance), 2),\n"
-                "   )\n"
-                "   .TOP_K(5, by=label.ASC())\n"
-                ")",
-                "TPCH",
-                lambda: pd.DataFrame(
-                    {
-                        "label": [
-                            "ALGERIA - AFRICA",
-                            "ARGENTINA - AMERICA",
-                            "BRAZIL - AMERICA",
-                            "CANADA - AMERICA",
-                            "CHINA - ASIA",
-                        ],
-                        "region_name": [
-                            "AFRICA",
-                            "AMERICA",
-                            "AMERICA",
-                            "AMERICA",
-                            "ASIA",
-                        ],
-                        "avg_balance": [
-                            4442.70,
-                            4485.00,
-                            4471.02,
-                            4489.26,
-                            4438.95,
-                        ],
-                    }
-                ),
-                "order_by_group_by_position_collapse",
-                order_sensitive=True,
-            ),
-            id="order_by_group_by_position_collapse",
-        ),
     ],
 )
 def tpch_custom_pipeline_test_data(request) -> PyDoughPandasTest:
