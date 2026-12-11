@@ -11,7 +11,7 @@ WITH _s0 AS (
 SELECT
   _s0.c_mktsegment AS market_segment,
   nation.n_name AS nation_name,
-  SUM(_s0.n_rows) AS n
+  SUM(_s0.n_rows) AS n_customers
 FROM _s0 AS _s0
 JOIN tpch.nation AS nation
   ON _s0.c_nationkey = nation.n_nationkey
@@ -21,3 +21,4 @@ GROUP BY
 ORDER BY
   1,
   2
+LIMIT 5

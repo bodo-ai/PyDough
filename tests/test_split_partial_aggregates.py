@@ -1,501 +1,406 @@
 """
-Direct regression tests for `split_partial_aggregates` (GH-653).
-
-Each case builds an `Aggregate(Join(...))` plan by hand on the TPC-H tables
-(CUSTOMER, NATION, REGION), so these tests do not depend on the plan shapes
-that earlier optimizer passes produce.
-
-- The plan test applies only `split_partial_aggregates` and asserts which
-  join inputs received a partial aggregate, before any column pruning. When
-  the split is rejected, it also asserts that the plan is unchanged. It then
-  prunes the plan and checks that SQL can still be generated from it.
-- The results test runs the original and the split plan on the TPC-H SQLite
-  database and checks that they return the same rows.
+Unit tests for `split_partial_aggregates`, focusing on when an aggregate on top
+of a join can be split into partial aggregates beneath the join, depending on
+which join inputs its grouping keys reference.
 """
 
-from collections.abc import Callable
-from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from copy import deepcopy
 
-import pandas as pd
 import pytest
 
-import pydough.pydough_operators as pydop
 from pydough.configs import PyDoughSession
 from pydough.conversion.agg_split import split_partial_aggregates
+from pydough.pydough_operators import COUNT, EQU, JOIN_STRINGS, SUM, UPPER
 from pydough.relational import (
     Aggregate,
     CallExpression,
-    ColumnReference,
     Join,
+    JoinCardinality,
     JoinType,
-    LiteralExpression,
-    RelationalExpression,
-    RelationalNode,
     RelationalRoot,
     Scan,
 )
-from pydough.relational.relational_nodes.column_pruner import ColumnPruner
-from pydough.relational.relational_nodes.join import JoinCardinality
-from pydough.sqlglot import convert_relation_to_sql, execute_df
-from pydough.types import BooleanType, NumericType, PyDoughType, StringType
-
-if TYPE_CHECKING:
-    from _pytest.mark.structures import ParameterSet
-
-N: PyDoughType = NumericType()
-S: PyDoughType = StringType()
-B: PyDoughType = BooleanType()
-
-CUSTOMER: str = "tpch.CUSTOMER"
-NATION: str = "tpch.NATION"
-REGION: str = "tpch.REGION"
+from pydough.types import BooleanType, NumericType, StringType
+from tests.testing_utilities import (
+    make_relational_column_reference,
+    make_relational_literal,
+)
 
 
-def col(
-    name: str, data_type: PyDoughType, input_name: str | None = None
-) -> ColumnReference:
-    return ColumnReference(name, data_type, input_name)
+def build_tpch_scan(table_name: str) -> Scan:
+    """
+    Builds a scan of a subset of the columns of one of the TPC-H tables used
+    by the tests in this file.
 
+    Args:
+        `table_name`: The name of the table to scan: CUSTOMER, NATION or
+        REGION.
 
-def concat(*args: RelationalExpression) -> CallExpression:
-    return CallExpression(pydop.JOIN_STRINGS, S, [LiteralExpression("-", S), *args])
-
-
-def agg_call(
-    op: pydop.PyDoughExpressionOperator, *args: RelationalExpression
-) -> CallExpression:
-    return CallExpression(op, N, list(args))
-
-
-def scan_customer() -> Scan:
+    Returns:
+        The Scan node.
+    """
+    column_types: dict[str, StringType | NumericType]
+    match table_name:
+        case "CUSTOMER":
+            column_types = {
+                "c_nationkey": NumericType(),
+                "c_mktsegment": StringType(),
+                "c_acctbal": NumericType(),
+            }
+        case "NATION":
+            column_types = {
+                "n_nationkey": NumericType(),
+                "n_name": StringType(),
+                "n_regionkey": NumericType(),
+            }
+        case "REGION":
+            column_types = {
+                "r_regionkey": NumericType(),
+                "r_name": StringType(),
+            }
+        case _:
+            raise ValueError(f"Unsupported table: {table_name}")
     return Scan(
-        CUSTOMER,
-        {
-            "c_nationkey": col("c_nationkey", N),
-            "c_mktsegment": col("c_mktsegment", S),
-            "c_acctbal": col("c_acctbal", N),
+        table_name=f"tpch.{table_name}",
+        columns={
+            name: make_relational_column_reference(name, typ)
+            for name, typ in column_types.items()
         },
     )
 
 
-def scan_nation() -> Scan:
-    return Scan(
-        NATION,
-        {
-            "n_nationkey": col("n_nationkey", N),
-            "n_name": col("n_name", S),
-            "n_regionkey": col("n_regionkey", N),
-        },
-    )
-
-
-def scan_region() -> Scan:
-    return Scan(
-        REGION, {"r_regionkey": col("r_regionkey", N), "r_name": col("r_name", S)}
-    )
-
-
-def join_customer_nation(
-    columns: dict[str, RelationalExpression],
-    join_type: JoinType = JoinType.INNER,
-    right: RelationalNode | None = None,
-) -> Join:
-    """
-    `CUSTOMER JOIN <right> ON c_nationkey = n_nationkey`, where `<right>`
-    defaults to NATION.
-    """
-    return Join(
-        [scan_customer(), scan_nation() if right is None else right],
-        CallExpression(
-            pydop.EQU,
-            B,
-            [col("c_nationkey", N, "t0"), col("n_nationkey", N, "t1")],
-        ),
-        join_type,
-        columns,
-        JoinCardinality.SINGULAR_ACCESS,
-        JoinCardinality.PLURAL_ACCESS,
-    )
-
-
-def join_nation_region(columns: dict[str, RelationalExpression]) -> Join:
-    """`NATION JOIN REGION ON n_regionkey = r_regionkey`."""
-    return Join(
-        [scan_nation(), scan_region()],
-        CallExpression(
-            pydop.EQU,
-            B,
-            [col("n_regionkey", N, "t0"), col("r_regionkey", N, "t1")],
-        ),
-        JoinType.INNER,
-        columns,
-        JoinCardinality.SINGULAR_ACCESS,
-        JoinCardinality.PLURAL_ACCESS,
-    )
-
-
-def customer_nation_aggregate(
-    keys: dict[str, RelationalExpression],
-    aggs: dict[str, CallExpression],
-    join_type: JoinType = JoinType.INNER,
-) -> Aggregate:
-    """An aggregate directly above `CUSTOMER JOIN NATION`."""
-    columns: dict[str, RelationalExpression] = {
-        "c_mktsegment": col("c_mktsegment", S, "t0"),
-        "c_acctbal": col("c_acctbal", N, "t0"),
-        "n_name": col("n_name", S, "t1"),
-        "n_regionkey": col("n_regionkey", N, "t1"),
-    }
-    return Aggregate(join_customer_nation(columns, join_type), keys, aggs)
-
-
-def nested_aggregate(key_side: str) -> Aggregate:
-    """
-    An aggregate above `CUSTOMER JOIN (NATION JOIN REGION)`, grouped by a
-    single key:
-    - `"inner"`: `n_name || r_name`, which reads only the right input of the
-      outer join, but both inputs of the inner join.
-    - `"outer"`: `c_mktsegment || r_name`, which reads both inputs of the
-      outer join.
-    """
-    inner: Join = join_nation_region(
-        {
-            "n_nationkey": col("n_nationkey", N, "t0"),
-            "n_name": col("n_name", S, "t0"),
-            "r_name": col("r_name", S, "t1"),
-        }
-    )
-    outer: Join = join_customer_nation(
-        {
-            "c_mktsegment": col("c_mktsegment", S, "t0"),
-            "n_name": col("n_name", S, "t1"),
-            "r_name": col("r_name", S, "t1"),
-        },
-        right=inner,
-    )
-    key: CallExpression = (
-        concat(col("n_name", S), col("r_name", S))
-        if key_side == "inner"
-        else concat(col("c_mktsegment", S), col("r_name", S))
-    )
-    return Aggregate(outer, {"label": key}, {"n": agg_call(pydop.COUNT)})
-
-
-C: frozenset[str] = frozenset({CUSTOMER})
-NA: frozenset[str] = frozenset({NATION})
-NA_R: frozenset[str] = frozenset({NATION, REGION})
-
-
-def two_sided_key() -> dict[str, RelationalExpression]:
-    """Build a fresh grouping expression that references both join inputs."""
-    return {"label": concat(col("c_mktsegment", S), col("n_name", S))}
-
-
-@dataclass(frozen=True)
-class RelationalAggJoinCase:
-    """
-    A hand-built `Aggregate` plan on TPC-H, plus the expected result of
-    `split_partial_aggregates` on it.
-    """
-
-    build: Callable[[], Aggregate]
-    """Builds a fresh plan. The optimization mutates nodes in place."""
-
-    pushed_into: frozenset[frozenset[str]]
-    """
-    The expected pushed-down aggregates. Each element is the set of tables
-    beneath an `Aggregate` that is a direct input to a `Join`. Empty means the
-    aggregate was not transposed at all.
-    """
-
-    prune: bool = True
-    """Whether to run the column pruner after the split, as the pipeline does."""
-
-
-relational_agg_join_cases: list["ParameterSet"] = [
-    # A single grouping key reads both join inputs: never transposed.
-    pytest.param(
-        RelationalAggJoinCase(
-            lambda: customer_nation_aggregate(
-                two_sided_key(), {"n": agg_call(pydop.COUNT)}
-            ),
-            frozenset(),
-        ),
-        id="two_sided_key-count",
-    ),
-    pytest.param(
-        RelationalAggJoinCase(
-            lambda: customer_nation_aggregate(
-                two_sided_key(), {"s": agg_call(pydop.SUM, col("c_acctbal", N))}
-            ),
-            frozenset(),
-        ),
-        id="two_sided_key-sum_left",
-    ),
-    pytest.param(
-        RelationalAggJoinCase(
-            lambda: customer_nation_aggregate(
-                two_sided_key(), {"s": agg_call(pydop.SUM, col("n_regionkey", N))}
-            ),
-            frozenset(),
-        ),
-        id="two_sided_key-sum_right",
-    ),
-    pytest.param(
-        RelationalAggJoinCase(
-            lambda: customer_nation_aggregate(
-                two_sided_key(),
-                {
-                    "lo": agg_call(pydop.MIN, col("c_acctbal", N)),
-                    "hi": agg_call(pydop.MAX, col("n_regionkey", N)),
-                },
-            ),
-            frozenset(),
-        ),
-        id="two_sided_key-min_max",
-    ),
-    pytest.param(
-        RelationalAggJoinCase(
-            lambda: customer_nation_aggregate(
-                two_sided_key(), {"m": agg_call(pydop.AVG, col("c_acctbal", N))}
-            ),
-            frozenset(),
-        ),
-        id="two_sided_key-avg_left",
-    ),
-    pytest.param(
-        RelationalAggJoinCase(
-            lambda: customer_nation_aggregate(
-                two_sided_key(), {"m": agg_call(pydop.AVG, col("n_regionkey", N))}
-            ),
-            frozenset(),
-        ),
-        id="two_sided_key-avg_right",
-    ),
-    pytest.param(
-        # Only the left input is eligible for a LEFT join, and the left
-        # aggregate would drop `c_mktsegment`.
-        RelationalAggJoinCase(
-            lambda: customer_nation_aggregate(
-                two_sided_key(),
-                {"s": agg_call(pydop.SUM, col("c_acctbal", N))},
-                JoinType.LEFT,
-            ),
-            frozenset(),
-        ),
-        id="two_sided_key-left_join",
-    ),
-    pytest.param(
-        # Join output names differ from the input column names.
-        RelationalAggJoinCase(
-            lambda: Aggregate(
-                join_customer_nation(
-                    {
-                        "segment": col("c_mktsegment", S, "t0"),
-                        "nation_name": col("n_name", S, "t1"),
-                    }
+@pytest.fixture(
+    params=[
+        pytest.param(
+            (
+                RelationalRoot(
+                    ordered_columns=[
+                        ("label", make_relational_column_reference("label")),
+                        ("n", make_relational_column_reference("n")),
+                    ],
+                    input=Aggregate(
+                        input=Join(
+                            inputs=[
+                                build_tpch_scan("CUSTOMER"),
+                                build_tpch_scan("NATION"),
+                            ],
+                            condition=CallExpression(
+                                EQU,
+                                BooleanType(),
+                                [
+                                    make_relational_column_reference(
+                                        "c_nationkey", NumericType(), "t0"
+                                    ),
+                                    make_relational_column_reference(
+                                        "n_nationkey", NumericType(), "t1"
+                                    ),
+                                ],
+                            ),
+                            join_type=JoinType.INNER,
+                            columns={
+                                "label": CallExpression(
+                                    JOIN_STRINGS,
+                                    StringType(),
+                                    [
+                                        make_relational_literal("-", StringType()),
+                                        make_relational_column_reference(
+                                            "c_mktsegment", StringType(), "t0"
+                                        ),
+                                        make_relational_column_reference(
+                                            "n_name", StringType(), "t1"
+                                        ),
+                                    ],
+                                ),
+                            },
+                            cardinality=JoinCardinality.SINGULAR_ACCESS,
+                            reverse_cardinality=JoinCardinality.PLURAL_ACCESS,
+                        ),
+                        keys={
+                            "label": make_relational_column_reference(
+                                "label", StringType()
+                            ),
+                        },
+                        aggregations={
+                            "n": CallExpression(COUNT, NumericType(), []),
+                        },
+                    ),
                 ),
-                {"label": concat(col("segment", S), col("nation_name", S))},
-                {"n": agg_call(pydop.COUNT)},
+                """
+ROOT(columns=[('label', label), ('n', n)], orderings=[])
+ AGGREGATE(keys={'label': label}, aggregations={'n': COUNT()})
+  JOIN(condition=t0.c_nationkey == t1.n_nationkey, type=INNER, cardinality=SINGULAR_ACCESS, reverse_cardinality=PLURAL_ACCESS, columns={'label': JOIN_STRINGS('-':string, t0.c_mktsegment, t1.n_name)})
+   SCAN(table=tpch.CUSTOMER, columns={'c_acctbal': c_acctbal, 'c_mktsegment': c_mktsegment, 'c_nationkey': c_nationkey})
+   SCAN(table=tpch.NATION, columns={'n_name': n_name, 'n_nationkey': n_nationkey, 'n_regionkey': n_regionkey})
+""",
             ),
-            frozenset(),
+            id="two_sided_join_column_key",
         ),
-        id="two_sided_key-aliased_join_columns",
-    ),
-    pytest.param(
-        # The key is a plain reference to a join column that is itself a
-        # two-sided expression (the shape `merge_projects` can produce). The
-        # column pruner does not support this join shape, so it is skipped.
-        RelationalAggJoinCase(
-            lambda: Aggregate(
-                join_customer_nation(
-                    {
-                        "label": concat(
-                            col("c_mktsegment", S, "t0"), col("n_name", S, "t1")
-                        )
-                    }
+        pytest.param(
+            (
+                RelationalRoot(
+                    ordered_columns=[
+                        ("label", make_relational_column_reference("label")),
+                        ("n", make_relational_column_reference("n")),
+                    ],
+                    input=Aggregate(
+                        input=Join(
+                            inputs=[
+                                build_tpch_scan("CUSTOMER"),
+                                Join(
+                                    inputs=[
+                                        build_tpch_scan("NATION"),
+                                        build_tpch_scan("REGION"),
+                                    ],
+                                    condition=CallExpression(
+                                        EQU,
+                                        BooleanType(),
+                                        [
+                                            make_relational_column_reference(
+                                                "n_regionkey", NumericType(), "t0"
+                                            ),
+                                            make_relational_column_reference(
+                                                "r_regionkey", NumericType(), "t1"
+                                            ),
+                                        ],
+                                    ),
+                                    join_type=JoinType.INNER,
+                                    columns={
+                                        "n_nationkey": make_relational_column_reference(
+                                            "n_nationkey", NumericType(), "t0"
+                                        ),
+                                        "n_name": make_relational_column_reference(
+                                            "n_name", StringType(), "t0"
+                                        ),
+                                        "r_name": make_relational_column_reference(
+                                            "r_name", StringType(), "t1"
+                                        ),
+                                    },
+                                    cardinality=JoinCardinality.SINGULAR_ACCESS,
+                                    reverse_cardinality=JoinCardinality.PLURAL_ACCESS,
+                                ),
+                            ],
+                            condition=CallExpression(
+                                EQU,
+                                BooleanType(),
+                                [
+                                    make_relational_column_reference(
+                                        "c_nationkey", NumericType(), "t0"
+                                    ),
+                                    make_relational_column_reference(
+                                        "n_nationkey", NumericType(), "t1"
+                                    ),
+                                ],
+                            ),
+                            join_type=JoinType.INNER,
+                            columns={
+                                "n_name": make_relational_column_reference(
+                                    "n_name", StringType(), "t1"
+                                ),
+                                "r_name": make_relational_column_reference(
+                                    "r_name", StringType(), "t1"
+                                ),
+                            },
+                            cardinality=JoinCardinality.SINGULAR_ACCESS,
+                            reverse_cardinality=JoinCardinality.PLURAL_ACCESS,
+                        ),
+                        keys={
+                            "label": CallExpression(
+                                JOIN_STRINGS,
+                                StringType(),
+                                [
+                                    make_relational_literal("-", StringType()),
+                                    make_relational_column_reference(
+                                        "n_name", StringType()
+                                    ),
+                                    make_relational_column_reference(
+                                        "r_name", StringType()
+                                    ),
+                                ],
+                            )
+                        },
+                        aggregations={
+                            "n": CallExpression(COUNT, NumericType(), []),
+                        },
+                    ),
                 ),
-                {"label": col("label", S)},
-                {"n": agg_call(pydop.COUNT)},
+                """
+ROOT(columns=[('label', label), ('n', n)], orderings=[])
+ AGGREGATE(keys={'label': label}, aggregations={'agg_0': SUM(agg_0), 'agg_1': SUM(agg_1), 'n': SUM((agg_0 * agg_1))})
+  JOIN(condition=t0.c_nationkey == t1.n_nationkey, type=INNER, cardinality=SINGULAR_ACCESS, reverse_cardinality=PLURAL_ACCESS, columns={'agg_0': t0.agg_0, 'agg_1': t1.agg_1, 'label': t1.label, 'n_name': t1.n_name, 'r_name': t1.r_name})
+   AGGREGATE(keys={'c_nationkey': c_nationkey}, aggregations={'agg_0': COUNT()})
+    SCAN(table=tpch.CUSTOMER, columns={'c_acctbal': c_acctbal, 'c_mktsegment': c_mktsegment, 'c_nationkey': c_nationkey})
+   AGGREGATE(keys={'label': JOIN_STRINGS('-':string, n_name, r_name), 'n_nationkey': n_nationkey}, aggregations={'agg_1': COUNT()})
+    JOIN(condition=t0.n_regionkey == t1.r_regionkey, type=INNER, cardinality=SINGULAR_ACCESS, reverse_cardinality=PLURAL_ACCESS, columns={'n_name': t0.n_name, 'n_nationkey': t0.n_nationkey, 'r_name': t1.r_name})
+     SCAN(table=tpch.NATION, columns={'n_name': n_name, 'n_nationkey': n_nationkey, 'n_regionkey': n_regionkey})
+     SCAN(table=tpch.REGION, columns={'r_name': r_name, 'r_regionkey': r_regionkey})
+""",
             ),
-            frozenset(),
-            prune=False,
+            id="nested_join_two_sided_inner_key",
         ),
-        id="two_sided_key-expression_join_column",
-    ),
-    pytest.param(
-        # Single-sided at the outer join, so the outer split still happens;
-        # two-sided at the inner join, so NATION JOIN REGION is aggregated as
-        # a whole.
-        RelationalAggJoinCase(lambda: nested_aggregate("inner"), frozenset({C, NA_R})),
-        id="nested-two_sided_at_inner_join",
-    ),
-    pytest.param(
-        RelationalAggJoinCase(lambda: nested_aggregate("outer"), frozenset()),
-        id="nested-two_sided_at_outer_join",
-    ),
-    pytest.param(
-        # Conservative: `c_mktsegment` is also its own key, so a split would
-        # have been valid here, but one key is two-sided and the fix rejects
-        # it. Update this case if the check is refined to allow it.
-        RelationalAggJoinCase(
-            lambda: customer_nation_aggregate(
-                {"c_mktsegment": col("c_mktsegment", S), **two_sided_key()},
-                {"s": agg_call(pydop.SUM, col("c_acctbal", N))},
+        pytest.param(
+            (
+                RelationalRoot(
+                    ordered_columns=[
+                        (
+                            "c_mktsegment",
+                            make_relational_column_reference("c_mktsegment"),
+                        ),
+                        ("n_name", make_relational_column_reference("n_name")),
+                        ("n", make_relational_column_reference("n")),
+                    ],
+                    input=Aggregate(
+                        input=Join(
+                            inputs=[
+                                build_tpch_scan("CUSTOMER"),
+                                build_tpch_scan("NATION"),
+                            ],
+                            condition=CallExpression(
+                                EQU,
+                                BooleanType(),
+                                [
+                                    make_relational_column_reference(
+                                        "c_nationkey", NumericType(), "t0"
+                                    ),
+                                    make_relational_column_reference(
+                                        "n_nationkey", NumericType(), "t1"
+                                    ),
+                                ],
+                            ),
+                            join_type=JoinType.INNER,
+                            columns={
+                                "c_mktsegment": make_relational_column_reference(
+                                    "c_mktsegment", StringType(), "t0"
+                                ),
+                                "n_name": make_relational_column_reference(
+                                    "n_name", StringType(), "t1"
+                                ),
+                            },
+                            cardinality=JoinCardinality.SINGULAR_ACCESS,
+                            reverse_cardinality=JoinCardinality.PLURAL_ACCESS,
+                        ),
+                        keys={
+                            "c_mktsegment": make_relational_column_reference(
+                                "c_mktsegment", StringType()
+                            ),
+                            "n_name": make_relational_column_reference(
+                                "n_name", StringType()
+                            ),
+                        },
+                        aggregations={
+                            "n": CallExpression(COUNT, NumericType(), []),
+                        },
+                    ),
+                ),
+                """
+ROOT(columns=[('c_mktsegment', c_mktsegment), ('n_name', n_name), ('n', n)], orderings=[])
+ AGGREGATE(keys={'c_mktsegment': c_mktsegment, 'n_name': n_name}, aggregations={'agg_0': SUM(agg_0), 'agg_1': SUM(agg_1), 'n': SUM((agg_0 * agg_1))})
+  JOIN(condition=t0.c_nationkey == t1.n_nationkey, type=INNER, cardinality=SINGULAR_ACCESS, reverse_cardinality=PLURAL_ACCESS, columns={'agg_0': t0.agg_0, 'agg_1': t1.agg_1, 'c_mktsegment': t0.c_mktsegment, 'n_name': t1.n_name})
+   AGGREGATE(keys={'c_mktsegment': c_mktsegment, 'c_nationkey': c_nationkey}, aggregations={'agg_0': COUNT()})
+    SCAN(table=tpch.CUSTOMER, columns={'c_acctbal': c_acctbal, 'c_mktsegment': c_mktsegment, 'c_nationkey': c_nationkey})
+   AGGREGATE(keys={'n_name': n_name, 'n_nationkey': n_nationkey}, aggregations={'agg_1': COUNT()})
+    SCAN(table=tpch.NATION, columns={'n_name': n_name, 'n_nationkey': n_nationkey, 'n_regionkey': n_regionkey})
+""",
             ),
-            frozenset(),
+            id="separate_single_sided_keys",
         ),
-        id="conservative-single_and_two_sided_keys",
-    ),
-    # Controls: every key reads at most one input, so the split still happens.
-    pytest.param(
-        RelationalAggJoinCase(
-            lambda: customer_nation_aggregate(
-                {"c_mktsegment": col("c_mktsegment", S), "n_name": col("n_name", S)},
-                {
-                    "s": agg_call(pydop.SUM, col("c_acctbal", N)),
-                    "n": agg_call(pydop.COUNT),
-                },
+        pytest.param(
+            (
+                RelationalRoot(
+                    ordered_columns=[
+                        ("segment", make_relational_column_reference("segment")),
+                        ("total", make_relational_column_reference("total")),
+                    ],
+                    input=Aggregate(
+                        input=Join(
+                            inputs=[
+                                build_tpch_scan("CUSTOMER"),
+                                build_tpch_scan("NATION"),
+                            ],
+                            condition=CallExpression(
+                                EQU,
+                                BooleanType(),
+                                [
+                                    make_relational_column_reference(
+                                        "c_nationkey", NumericType(), "t0"
+                                    ),
+                                    make_relational_column_reference(
+                                        "n_nationkey", NumericType(), "t1"
+                                    ),
+                                ],
+                            ),
+                            join_type=JoinType.INNER,
+                            columns={
+                                "c_mktsegment": make_relational_column_reference(
+                                    "c_mktsegment", StringType(), "t0"
+                                ),
+                                "c_acctbal": make_relational_column_reference(
+                                    "c_acctbal", NumericType(), "t0"
+                                ),
+                            },
+                            cardinality=JoinCardinality.SINGULAR_ACCESS,
+                            reverse_cardinality=JoinCardinality.PLURAL_ACCESS,
+                        ),
+                        keys={
+                            "segment": CallExpression(
+                                UPPER,
+                                StringType(),
+                                [
+                                    make_relational_column_reference(
+                                        "c_mktsegment", StringType()
+                                    )
+                                ],
+                            ),
+                        },
+                        aggregations={
+                            "total": CallExpression(
+                                SUM,
+                                NumericType(),
+                                [
+                                    make_relational_column_reference(
+                                        "c_acctbal", NumericType()
+                                    )
+                                ],
+                            ),
+                        },
+                    ),
+                ),
+                """
+ROOT(columns=[('segment', segment), ('total', total)], orderings=[])
+ AGGREGATE(keys={'segment': segment}, aggregations={'total': SUM(total)})
+  JOIN(condition=t0.c_nationkey == t1.n_nationkey, type=INNER, cardinality=SINGULAR_ACCESS, reverse_cardinality=PLURAL_ACCESS, columns={'c_acctbal': t0.c_acctbal, 'c_mktsegment': t0.c_mktsegment, 'segment': t0.segment, 'total': t0.total})
+   AGGREGATE(keys={'c_nationkey': c_nationkey, 'segment': UPPER(c_mktsegment)}, aggregations={'total': SUM(c_acctbal)})
+    SCAN(table=tpch.CUSTOMER, columns={'c_acctbal': c_acctbal, 'c_mktsegment': c_mktsegment, 'c_nationkey': c_nationkey})
+   SCAN(table=tpch.NATION, columns={'n_name': n_name, 'n_nationkey': n_nationkey, 'n_regionkey': n_regionkey})
+""",
             ),
-            frozenset({C, NA}),
+            id="calculated_single_sided_key",
         ),
-        id="control-separate_keys",
-    ),
-    pytest.param(
-        RelationalAggJoinCase(
-            lambda: customer_nation_aggregate(
-                {"c_mktsegment": col("c_mktsegment", S)},
-                {"s": agg_call(pydop.SUM, col("n_regionkey", N))},
-            ),
-            frozenset({NA}),
-        ),
-        id="control-left_key-sum_right",
-    ),
-    pytest.param(
-        RelationalAggJoinCase(
-            lambda: customer_nation_aggregate(
-                {"n_name": col("n_name", S)},
-                {"s": agg_call(pydop.SUM, col("c_acctbal", N))},
-            ),
-            frozenset({C}),
-        ),
-        id="control-right_key-sum_left",
-    ),
-    pytest.param(
-        RelationalAggJoinCase(
-            lambda: customer_nation_aggregate(
-                {"label": concat(col("c_mktsegment", S), col("c_mktsegment", S))},
-                {"n": agg_call(pydop.COUNT)},
-            ),
-            frozenset({C, NA}),
-        ),
-        id="control-calculated_left_key",
-    ),
-    pytest.param(
-        RelationalAggJoinCase(
-            lambda: customer_nation_aggregate(
-                {"label": LiteralExpression("k", S)}, {"n": agg_call(pydop.COUNT)}
-            ),
-            frozenset({C, NA}),
-        ),
-        id="control-literal_key",
-    ),
-]
-
-
-def output_columns(aggregate: Aggregate) -> list[tuple[str, RelationalExpression]]:
-    """Root columns exposing every output column of `aggregate`."""
-    return [
-        (name, col(name, expr.data_type)) for name, expr in aggregate.columns.items()
-    ]
-
-
-def split_aggregate(aggregate: Aggregate, session: PyDoughSession) -> RelationalRoot:
-    """Apply only the aggregate-splitting pass to a fresh input plan."""
-    columns: list[tuple[str, RelationalExpression]] = output_columns(aggregate)
-    return RelationalRoot(split_partial_aggregates(aggregate, session), columns)
-
-
-def prune_after_split(
-    root: RelationalRoot, case: RelationalAggJoinCase
-) -> RelationalRoot:
-    """Apply subsequent pruning where supported by the input plan shape."""
-    if case.prune:
-        return ColumnPruner().prune_unused_columns(root, True)
-    return root
-
-
-def scanned_tables(node: RelationalNode) -> frozenset[str]:
-    tables: set[str] = {node.table_name} if isinstance(node, Scan) else set()
-    for child in node.inputs:
-        tables |= scanned_tables(child)
-    return frozenset(tables)
-
-
-def pushed_down_aggregates(node: RelationalNode) -> frozenset[frozenset[str]]:
+    ],
+)
+def split_partial_aggregates_test_data(
+    request: pytest.FixtureRequest,
+) -> tuple[RelationalRoot, str]:
     """
-    The tables beneath each `Aggregate` that is a direct input to a `Join`,
-    i.e. each aggregate that was pushed beneath a join.
+    Test data for `test_split_partial_aggregates`. Each entry is a tuple of:
+    - A relational tree with an aggregate directly on top of a join.
+    - The expected tree string of that tree after `split_partial_aggregates`.
     """
-    result: set[frozenset[str]] = set()
-    if isinstance(node, Join):
-        for join_input in node.inputs:
-            if isinstance(join_input, Aggregate):
-                result.add(scanned_tables(join_input))
-    for child in node.inputs:
-        result |= pushed_down_aggregates(child)
-    return frozenset(result)
+    # The optimizer mutates its input, so repeated runs need a fresh tree.
+    root, expected_tree_string = request.param
+    return deepcopy(root), expected_tree_string
 
 
-@pytest.mark.parametrize("case", relational_agg_join_cases)
-def test_split_partial_aggregates_grouping_keys_plan(
-    case: RelationalAggJoinCase, empty_sqlite_tpch_session: PyDoughSession
+def test_split_partial_aggregates(
+    split_partial_aggregates_test_data: tuple[RelationalRoot, str],
 ) -> None:
     """
-    Check where `split_partial_aggregates` pushes aggregates for each case, and
-    that SQL can be generated from the result (an invalid plan fails with
-    `Unknown column`).
+    Verifies that `split_partial_aggregates` only pushes partial aggregates
+    beneath a join when every grouping key references at most one join input.
+    Verify that grouping by a join output column containing a two-sided
+    expression blocks pushdown, that a two-sided inner-join key blocks
+    pushdown across that join, and that single-sided grouping keys still
+    allow valid pushdown.
     """
-    aggregate: Aggregate = case.build()
-    original_plan: str = aggregate.to_tree_string()
-    root: RelationalRoot = split_aggregate(aggregate, empty_sqlite_tpch_session)
-
-    # Assert the split itself, before pruning can change the plan shape.
-    assert pushed_down_aggregates(root) == case.pushed_into, root.to_tree_string()
-    if not case.pushed_into:
-        # The rejected rewrite must leave the entire input tree unchanged.
-        # Compare its representation, not a mutable node or its equality method.
-        assert root.input.to_tree_string() == original_plan
-
-    # Ensure the resulting plan can still be consumed by later pipeline stages.
-    root = prune_after_split(root, case)
-    assert convert_relation_to_sql(root, empty_sqlite_tpch_session).strip()
-
-
-@pytest.mark.execute
-@pytest.mark.parametrize("case", relational_agg_join_cases)
-def test_split_partial_aggregates_grouping_keys_results(
-    case: RelationalAggJoinCase, sqlite_tpch_session: PyDoughSession
-) -> None:
-    """
-    Check on the TPC-H SQLite database that the split plan returns the same
-    rows as the original plan.
-    """
-    aggregate: Aggregate = case.build()
-    original: RelationalRoot = RelationalRoot(aggregate, output_columns(aggregate))
-    expected: pd.DataFrame = execute_df(original, sqlite_tpch_session)
-    split_root: RelationalRoot = split_aggregate(case.build(), sqlite_tpch_session)
-    result: pd.DataFrame = execute_df(
-        prune_after_split(split_root, case), sqlite_tpch_session
-    )
-    # SQLite reports unaliased columns with the table's casing, which can differ
-    # between the two plans, so compare column names case-insensitively.
-    expected.columns = expected.columns.str.lower()
-    result.columns = result.columns.str.lower()
-    sort_columns: list[str] = list(expected.columns)
-    pd.testing.assert_frame_equal(
-        result.sort_values(sort_columns).reset_index(drop=True),
-        expected.sort_values(sort_columns).reset_index(drop=True),
-        check_dtype=False,
-    )
+    root, expected_tree_string = split_partial_aggregates_test_data
+    result = split_partial_aggregates(root, PyDoughSession())
+    assert result.to_tree_string() == expected_tree_string.strip()

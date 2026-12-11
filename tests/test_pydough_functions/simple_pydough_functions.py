@@ -4602,48 +4602,44 @@ def duplicate_top_k_merged_into_root():
 
 def aggregate_join_two_sided_key():
     """
-    Test aggregation with a calculated grouping key that references
-    both inputs of a join.
+    Partitions customers by a calculated key that references both sides of the
+    customer-nation join, so the aggregation cannot be split beneath the join.
     """
     return (
         customers.CALCULATE(label=JOIN_STRINGS(" - ", market_segment, nation.name))
         .PARTITION(name="groups", by=label)
-        .CALCULATE(label, n=COUNT(customers))
-        .ORDER_BY(label.ASC())
+        .CALCULATE(
+            label,
+            n_customers=COUNT(customers),
+            total_balance=SUM(customers.account_balance),
+        )
+        .TOP_K(5, by=label.ASC())
     )
 
 
 def aggregate_join_nested_two_sided_key():
     """
-    Test aggregation with a grouping key that references both inputs
-    of an inner join within a nested join structure.
+    Partitions customers by a calculated key that only references the nation
+    side of the customer-nation join, but both sides of the nation-region join.
+    The aggregation can be split beneath the outer join, but not beneath the
+    inner join.
     """
     return (
         customers.CALCULATE(label=JOIN_STRINGS(" - ", nation.name, nation.region.name))
         .PARTITION(name="groups", by=label)
         .CALCULATE(label, n_customers=COUNT(customers))
-        .ORDER_BY(label.ASC())
+        .TOP_K(5, by=label.ASC())
     )
 
 
 def aggregate_join_separate_keys():
     """
-    Test that separate grouping keys referencing different join inputs
-    do not prevent a valid aggregate-join transposition.
+    Partitions customers by two keys that each reference only one side of the
+    customer-nation join, so the aggregation can still be split beneath it.
     """
     return (
         customers.CALCULATE(nation_name=nation.name)
-        .PARTITION(
-            name="groups",
-            by=(market_segment, nation_name),
-        )
-        .CALCULATE(
-            market_segment,
-            nation_name,
-            n=COUNT(customers),
-        )
-        .ORDER_BY(
-            market_segment.ASC(),
-            nation_name.ASC(),
-        )
+        .PARTITION(name="groups", by=(market_segment, nation_name))
+        .CALCULATE(market_segment, nation_name, n_customers=COUNT(customers))
+        .TOP_K(5, by=(market_segment.ASC(), nation_name.ASC()))
     )

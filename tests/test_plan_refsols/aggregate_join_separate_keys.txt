@@ -1,4 +1,4 @@
-ROOT(columns=[('market_segment', c_mktsegment), ('nation_name', n_name), ('n', sum_n_rows)], orderings=[(c_mktsegment):asc_first, (n_name):asc_first])
+ROOT(columns=[('market_segment', c_mktsegment), ('nation_name', n_name), ('n_customers', sum_n_rows)], orderings=[(c_mktsegment):asc_first, (n_name):asc_first], limit=5:numeric)
  AGGREGATE(keys={'c_mktsegment': c_mktsegment, 'n_name': n_name}, aggregations={'sum_n_rows': SUM(n_rows)})
   JOIN(condition=t0.c_nationkey == t1.n_nationkey, type=INNER, cardinality=SINGULAR_ACCESS, reverse_cardinality=PLURAL_ACCESS, columns={'c_mktsegment': t0.c_mktsegment, 'n_name': t1.n_name, 'n_rows': t0.n_rows})
    AGGREGATE(keys={'c_mktsegment': c_mktsegment, 'c_nationkey': c_nationkey}, aggregations={'n_rows': COUNT()})

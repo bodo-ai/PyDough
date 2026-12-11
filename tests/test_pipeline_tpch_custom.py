@@ -86,6 +86,9 @@ from tests.test_pydough_functions.bad_pydough_functions import (
 )
 from tests.test_pydough_functions.simple_pydough_functions import (
     agg_partition,
+    aggregate_join_nested_two_sided_key,
+    aggregate_join_separate_keys,
+    aggregate_join_two_sided_key,
     aggregation_analytics_1,
     aggregation_analytics_2,
     aggregation_analytics_3,
@@ -8403,6 +8406,83 @@ SQLITE_ONLY_SKIPPED_DIALECTS: set[str] = {
                 skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
             ),
             id="duplicate_top_k_merged_into_root",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                aggregate_join_two_sided_key,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "label": [
+                            "AUTOMOBILE - ALGERIA",
+                            "AUTOMOBILE - ARGENTINA",
+                            "AUTOMOBILE - BRAZIL",
+                            "AUTOMOBILE - CANADA",
+                            "AUTOMOBILE - CHINA",
+                        ],
+                        "n_customers": [1202, 1172, 1168, 1166, 1214],
+                        "total_balance": [
+                            5442226.72,
+                            5345057.27,
+                            5158829.37,
+                            5336740.74,
+                            5287941.12,
+                        ],
+                    }
+                ),
+                "aggregate_join_two_sided_key",
+                order_sensitive=True,
+                fix_column_names=False,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
+            ),
+            id="aggregate_join_two_sided_key",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                aggregate_join_nested_two_sided_key,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "label": [
+                            "ALGERIA - AFRICA",
+                            "ARGENTINA - AMERICA",
+                            "BRAZIL - AMERICA",
+                            "CANADA - AMERICA",
+                            "CHINA - ASIA",
+                        ],
+                        "n_customers": [5925, 5975, 5999, 6020, 6024],
+                    }
+                ),
+                "aggregate_join_nested_two_sided_key",
+                order_sensitive=True,
+                fix_column_names=False,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
+            ),
+            id="aggregate_join_nested_two_sided_key",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                aggregate_join_separate_keys,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "market_segment": ["AUTOMOBILE"] * 5,
+                        "nation_name": [
+                            "ALGERIA",
+                            "ARGENTINA",
+                            "BRAZIL",
+                            "CANADA",
+                            "CHINA",
+                        ],
+                        "n_customers": [1202, 1172, 1168, 1166, 1214],
+                    }
+                ),
+                "aggregate_join_separate_keys",
+                order_sensitive=True,
+                fix_column_names=False,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
+            ),
+            id="aggregate_join_separate_keys",
         ),
     ],
 )
