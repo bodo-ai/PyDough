@@ -187,3 +187,6 @@ node_modules/
 
 # Optional REPL history
 .node_repl_history
+
+# Personal Claude Code memory
+CLAUDE.local.md
