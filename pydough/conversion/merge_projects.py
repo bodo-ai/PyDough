@@ -26,6 +26,8 @@ from pydough.relational.rel_util import (
     contains_window,
 )
 
+from .conversion_helpers import build_new_ref_name
+
 
 class JoinRemapShuttle(RelationalExpressionShuttle):
     """
@@ -168,7 +170,7 @@ def project_join_transpose(project: Project) -> RelationalNode:
                 input_expr_name in new_input_cols
                 and transposed_expr != new_input_cols[input_expr_name]
             ):
-                input_expr_name = f"{name}_{counter}"
+                input_expr_name = build_new_ref_name(name, counter)
                 counter += 1
             # Add the expression to the projection for the referenced input,
             # and a reference to the new column in the join's columns.
