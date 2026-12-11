@@ -1501,15 +1501,25 @@ class RelTranslation:
 
     def translate_cross(self, node: HybridCross, context: TranslationOutput | None):
         """
-        TODO
+        Converts a HybridCross node into a relational node by performing a cross
+        join between the current context (the left side) and the child tree
+        (the right side). The resulting relational node represents the cross
+        join of the two sides, and the expressions are updated to reflect the
+        new context.
         """
+        # Derive the relational tree for the right side
         child_result: TranslationOutput = self.rel_translation(
             node.child, len(node.child.pipeline) - 1
         )
-        new_expressions: dict[HybridExpr, ColumnReference] = {}
 
+        new_expressions: dict[HybridExpr, ColumnReference] = {}
         ref_expr: HybridExpr
         child_expr: HybridExpr
+
+        # Special case: if there is no left side, the cross join is just the
+        # right side. This happens when the cross join is at the top level of a
+        # child context, meaning the cross join will occur when the child is
+        # joined to the parent.
         if context is None:
             for name in node.terms:
                 ref_expr = HybridRefExpr(name, node.terms[name].typ)
@@ -1523,6 +1533,8 @@ class RelTranslation:
                 new_expressions[ref_expr] = child_result.expressions[child_expr]
             return TranslationOutput(child_result.relational_node, new_expressions)
 
+        # Build the new join node without any join conditions, and with the
+        # new columns dictionary empty as it will be populated next.
         new_columns: dict[str, RelationalExpression] = {}
         new_node: Join = Join(
             [
@@ -1536,6 +1548,7 @@ class RelTranslation:
             JoinCardinality.PLURAL_ACCESS,
         )
 
+        # Add all the columns from the left side to the new columns.
         lhs_name: str | None = new_node.default_input_aliases[0]
         for expr, column_ref in context.expressions.items():
             shifted_expr: HybridExpr | None = expr.shift_back(1)
@@ -1545,6 +1558,8 @@ class RelTranslation:
                     column_ref.name, column_ref.data_type, lhs_name
                 )
 
+        # Add all the columns from the right side to the new columns, renaming
+        # collisions as-needed.
         rhs_name: str | None = new_node.default_input_aliases[1]
         for name in node.terms:
             ref_expr = HybridRefExpr(name, node.terms[name].typ)

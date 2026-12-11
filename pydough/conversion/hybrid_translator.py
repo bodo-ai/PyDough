@@ -1133,7 +1133,6 @@ class HybridTranslator:
                     expr_name not in hybrid.pipeline[-1].terms
                     and expr_name not in hybrid.ancestral_mapping
                 ):
-                    breakpoint()
                     raise KeyError(
                         f"Expression name {expr_name!r} not found in the terms of the pipeline: {', '.join(hybrid.pipeline[-1].terms | hybrid.ancestral_mapping)}"
                     )
