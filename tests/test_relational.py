@@ -4,10 +4,14 @@ Unit tests the PyDough Relational tree nodes.
 
 import pytest
 
-from pydough.pydough_operators import EQU, LOWER, NEQ, SUM
+from pydough.configs import PyDoughSession
+from pydough.conversion.merge_projects import merge_projects
+from pydough.conversion.relational_simplification import simplify_expressions
+from pydough.pydough_operators import ADD, EQU, LOWER, MUL, NEQ, SUM
 from pydough.relational import (
     Aggregate,
     CallExpression,
+    ColumnPruner,
     ColumnReference,
     EmptySingleton,
     Filter,
@@ -1664,3 +1668,111 @@ def test_join_requires_boolean_condition() -> None:
                 "a": make_relational_column_reference("a", input_name="t0"),
             },
         )
+
+
+def test_column_pruning_deduplicates_orderings_after_simplification() -> None:
+    """
+    Tests that sort keys of the root and limit nodes that only become the
+    same expression after simplification (`a * 1` becomes `a`) are removed
+    when column pruning reconstructs these nodes.
+    """
+    a: ColumnReference = make_relational_column_reference("a", NumericType())
+    a_times_one: CallExpression = CallExpression(
+        MUL, NumericType(), [a, make_relational_literal(1, NumericType())]
+    )
+    limit: Limit = Limit(
+        Scan("table", {"a": a}),
+        make_relational_literal(5, NumericType()),
+        {"a": a},
+        [make_relational_ordering(a), make_relational_ordering(a_times_one, False)],
+    )
+    root: RelationalRoot = RelationalRoot(
+        limit,
+        [("a", a)],
+        [make_relational_ordering(a), make_relational_ordering(a_times_one, False)],
+    )
+    simplify_expressions(root, PyDoughSession())
+
+    assert [ordering.expr for ordering in root.orderings] == [a, a]
+    assert [ordering.expr for ordering in limit.orderings] == [a, a]
+
+    result: RelationalRoot = ColumnPruner().prune_unused_columns(root)
+    assert isinstance(result.input, Limit)
+    assert result.orderings == [make_relational_ordering(a)]
+    assert result.input.orderings == [make_relational_ordering(a)]
+
+
+def test_merge_projects_deduplicates_root_orderings() -> None:
+    """
+    Tests that when a limit is merged into the root, sort keys that become
+    the same expression after the merge (`a` and `b` both refer to `x`) are
+    removed.
+    """
+    x: ColumnReference = make_relational_column_reference("x", NumericType())
+    a: ColumnReference = make_relational_column_reference("a", NumericType())
+    b: ColumnReference = make_relational_column_reference("b", NumericType())
+    limit: Limit = Limit(
+        Scan("table", {"x": x}),
+        make_relational_literal(5, NumericType()),
+        {"a": x, "b": x},
+        [make_relational_ordering(x)],
+    )
+    root: RelationalRoot = RelationalRoot(
+        limit,
+        [("a", a), ("b", b)],
+        [make_relational_ordering(a), make_relational_ordering(b)],
+    )
+    result: RelationalNode = merge_projects(root)
+    assert isinstance(result, RelationalRoot)
+    assert isinstance(result.input, Scan)
+    assert result.limit == make_relational_literal(5, NumericType())
+    assert result.orderings == [make_relational_ordering(x)]
+
+
+@pytest.mark.parametrize(
+    "root_literal, limit_literal, merged",
+    [
+        pytest.param(1, 1, True, id="same_literal_type"),
+        pytest.param(1, 1.0, False, id="different_literal_type"),
+    ],
+)
+def test_limit_merged_into_root_only_with_same_orderings(
+    root_literal: int, limit_literal: int | float, merged: bool
+) -> None:
+    """
+    Tests that a limit is merged into the root only when both are ordered by
+    the same keys. `x + 1` and `x + 1.0` compare equal but can order large
+    integers differently, so merging them could change which rows the limit
+    keeps.
+    """
+    x: ColumnReference = make_relational_column_reference("x", NumericType())
+    limit: Limit = Limit(
+        Scan("table", {"x": x}),
+        make_relational_literal(1, NumericType()),
+        {"x": x},
+        [
+            make_relational_ordering(
+                CallExpression(
+                    ADD,
+                    NumericType(),
+                    [x, make_relational_literal(limit_literal, NumericType())],
+                )
+            )
+        ],
+    )
+    root: RelationalRoot = RelationalRoot(
+        limit,
+        [("x", x)],
+        [
+            make_relational_ordering(
+                CallExpression(
+                    ADD,
+                    NumericType(),
+                    [x, make_relational_literal(root_literal, NumericType())],
+                )
+            )
+        ],
+    )
+    result: RelationalNode = merge_projects(root)
+    assert isinstance(result, RelationalRoot)
+    assert isinstance(result.input, Limit) != merged
