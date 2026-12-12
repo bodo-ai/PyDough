@@ -63,7 +63,9 @@ def test_key_renamed_to_a_unique_column_keeps_the_aggregation() -> None:
         "the aggregation grouped by a non-unique column was deleted because its "
         "key output name happens to match a unique input column"
     )
-    assert root.input.keys == {"customer_id": make_relational_column_reference("country")}
+    assert root.input.keys == {
+        "customer_id": make_relational_column_reference("country")
+    }
 
 
 def test_key_on_a_unique_column_is_still_removed() -> None:
