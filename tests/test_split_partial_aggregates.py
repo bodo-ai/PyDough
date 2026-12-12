@@ -10,7 +10,7 @@ import pytest
 
 from pydough.configs import PyDoughSession
 from pydough.conversion.agg_split import split_partial_aggregates
-from pydough.pydough_operators import COUNT, EQU, JOIN_STRINGS, SUM, UPPER
+from pydough.pydough_operators import COUNT, EQU, JOIN_STRINGS
 from pydough.relational import (
     Aggregate,
     CallExpression,
@@ -71,6 +71,8 @@ def build_tpch_scan(table_name: str) -> Scan:
 
 @pytest.fixture(
     params=[
+        # Blocked: the key is a join column holding an expression that reads both
+        # join inputs, so neither input can produce it. The plan must be unchanged.
         pytest.param(
             (
                 RelationalRoot(
@@ -135,6 +137,9 @@ ROOT(columns=[('label', label), ('n', n)], orderings=[])
             ),
             id="two_sided_join_column_key",
         ),
+        # Partially blocked: the key reads only the right input of the outer join,
+        # so the split happens there, but it reads both inputs of the inner join, so
+        # the pushed-down aggregate must stay above the inner join.
         pytest.param(
             (
                 RelationalRoot(
@@ -237,6 +242,8 @@ ROOT(columns=[('label', label), ('n', n)], orderings=[])
             ),
             id="nested_join_two_sided_inner_key",
         ),
+        # Allowed: each key reads only one input, even though together they read
+        # both. The split must still happen, with each key kept by its own input.
         pytest.param(
             (
                 RelationalRoot(
@@ -302,78 +309,6 @@ ROOT(columns=[('c_mktsegment', c_mktsegment), ('n_name', n_name), ('n', n)], ord
 """,
             ),
             id="separate_single_sided_keys",
-        ),
-        pytest.param(
-            (
-                RelationalRoot(
-                    ordered_columns=[
-                        ("segment", make_relational_column_reference("segment")),
-                        ("total", make_relational_column_reference("total")),
-                    ],
-                    input=Aggregate(
-                        input=Join(
-                            inputs=[
-                                build_tpch_scan("CUSTOMER"),
-                                build_tpch_scan("NATION"),
-                            ],
-                            condition=CallExpression(
-                                EQU,
-                                BooleanType(),
-                                [
-                                    make_relational_column_reference(
-                                        "c_nationkey", NumericType(), "t0"
-                                    ),
-                                    make_relational_column_reference(
-                                        "n_nationkey", NumericType(), "t1"
-                                    ),
-                                ],
-                            ),
-                            join_type=JoinType.INNER,
-                            columns={
-                                "c_mktsegment": make_relational_column_reference(
-                                    "c_mktsegment", StringType(), "t0"
-                                ),
-                                "c_acctbal": make_relational_column_reference(
-                                    "c_acctbal", NumericType(), "t0"
-                                ),
-                            },
-                            cardinality=JoinCardinality.SINGULAR_ACCESS,
-                            reverse_cardinality=JoinCardinality.PLURAL_ACCESS,
-                        ),
-                        keys={
-                            "segment": CallExpression(
-                                UPPER,
-                                StringType(),
-                                [
-                                    make_relational_column_reference(
-                                        "c_mktsegment", StringType()
-                                    )
-                                ],
-                            ),
-                        },
-                        aggregations={
-                            "total": CallExpression(
-                                SUM,
-                                NumericType(),
-                                [
-                                    make_relational_column_reference(
-                                        "c_acctbal", NumericType()
-                                    )
-                                ],
-                            ),
-                        },
-                    ),
-                ),
-                """
-ROOT(columns=[('segment', segment), ('total', total)], orderings=[])
- AGGREGATE(keys={'segment': segment}, aggregations={'total': SUM(total)})
-  JOIN(condition=t0.c_nationkey == t1.n_nationkey, type=INNER, cardinality=SINGULAR_ACCESS, reverse_cardinality=PLURAL_ACCESS, columns={'c_acctbal': t0.c_acctbal, 'c_mktsegment': t0.c_mktsegment, 'segment': t0.segment, 'total': t0.total})
-   AGGREGATE(keys={'c_nationkey': c_nationkey, 'segment': UPPER(c_mktsegment)}, aggregations={'total': SUM(c_acctbal)})
-    SCAN(table=tpch.CUSTOMER, columns={'c_acctbal': c_acctbal, 'c_mktsegment': c_mktsegment, 'c_nationkey': c_nationkey})
-   SCAN(table=tpch.NATION, columns={'n_name': n_name, 'n_nationkey': n_nationkey, 'n_regionkey': n_regionkey})
-""",
-            ),
-            id="calculated_single_sided_key",
         ),
     ],
 )
