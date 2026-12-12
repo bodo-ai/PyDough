@@ -71,6 +71,7 @@ class RelationalRoot(SingleRelational):
             isinstance(other, RelationalRoot)
             and self.ordered_columns == other.ordered_columns
             and self.orderings == other.orderings
+            and self.limit == other.limit
             and super().node_equals(other)
         )
 
