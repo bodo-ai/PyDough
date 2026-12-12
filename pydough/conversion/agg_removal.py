@@ -10,6 +10,7 @@ import pydough.pydough_operators as pydop
 from pydough.relational import (
     Aggregate,
     CallExpression,
+    ColumnReferenceFinder,
     EmptySingleton,
     Explode,
     Filter,
@@ -285,8 +286,19 @@ def aggregation_uniqueness_helper(
             node._input, input_uniqueness = aggregation_uniqueness_helper(node.input)
             agg_keys: frozenset[str] = frozenset(node.keys)
             output_uniqueness: set[frozenset[str]] = {agg_keys}
+            # #674: uniqueness is a property of the input columns, so the keys
+            # must be compared by the columns they reference, not by their
+            # output names. A key whose output name only happens to match a
+            # unique input column (e.g. renamed by a CALCULATE) does not group
+            # by that column, so the aggregation is not redundant.
+            key_finder: ColumnReferenceFinder = ColumnReferenceFinder()
+            for key_expr in node.keys.values():
+                key_expr.accept(key_finder)
+            key_inputs: frozenset[str] = frozenset(
+                ref.name for ref in key_finder.get_column_references()
+            )
             for unique_set in input_uniqueness:
-                if agg_keys.issuperset(unique_set):
+                if key_inputs.issuperset(unique_set):
                     node = delete_aggregation(node)
                     # If deleting the aggregation, then the uniqueness of the
                     # input is propagated through the new projection.
