@@ -1787,7 +1787,7 @@ def test_root_limit_equality() -> None:
 
 
 def test_join_reverse_cardinality_equality() -> None:
-    inputs = [build_simple_scan(), build_simple_scan()]
+    inputs: list[RelationalNode] = [build_simple_scan(), build_simple_scan()]
     condition = LiteralExpression(True, BooleanType())
     join = Join(inputs, condition, JoinType.INNER, {})
     assert join == Join(inputs, condition, JoinType.INNER, {})
