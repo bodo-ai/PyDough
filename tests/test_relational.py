@@ -16,6 +16,7 @@ from pydough.relational import (
     EmptySingleton,
     Filter,
     Join,
+    JoinCardinality,
     JoinType,
     Limit,
     LiteralExpression,
@@ -1776,3 +1777,38 @@ def test_limit_merged_into_root_only_with_same_orderings(
     result: RelationalNode = merge_projects(root)
     assert isinstance(result, RelationalRoot)
     assert isinstance(result.input, Limit) != merged
+
+
+def test_root_limit_equality() -> None:
+    scan = build_simple_scan()
+    root = RelationalRoot(scan, [], limit=make_relational_literal(2))
+    assert root == RelationalRoot(scan, [], limit=make_relational_literal(2))
+    assert root != RelationalRoot(scan, [], limit=make_relational_literal(3))
+
+
+def test_join_reverse_cardinality_equality() -> None:
+    inputs: list[RelationalNode] = [build_simple_scan(), build_simple_scan()]
+    condition = LiteralExpression(True, BooleanType())
+    join = Join(inputs, condition, JoinType.INNER, {})
+    assert join == Join(inputs, condition, JoinType.INNER, {})
+    assert join != Join(
+        inputs,
+        condition,
+        JoinType.INNER,
+        {},
+        reverse_cardinality=JoinCardinality.SINGULAR_ACCESS,
+    )
+
+
+def test_join_input_columns_equality() -> None:
+    def make_join(value: int) -> Join:
+        left = Project(build_simple_scan(), {"a": make_relational_literal(value)})
+        return Join(
+            [left, build_simple_scan()],
+            LiteralExpression(True, BooleanType()),
+            JoinType.INNER,
+            {},
+        )
+
+    assert make_join(1) == make_join(1)
+    assert make_join(1) != make_join(2)
