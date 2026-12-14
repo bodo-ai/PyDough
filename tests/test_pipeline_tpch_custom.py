@@ -7202,10 +7202,6 @@ SQLITE_ONLY_SKIPPED_DIALECTS: set[str] = {
                 ),
                 "project_join_transpose_name_collision_1",
                 order_sensitive=True,
-                # DuckDB, Trino, Postgres, and Databricks execution hit an
-                # unrelated, pre-existing ORDER BY/GROUP BY rendering
-                # limitation; see issue #664.
-                skipped_dialects={"DUCKDB", "TRINO", "POSTGRES", "DATABRICKS"},
             ),
             id="project_join_transpose_name_collision_1",
         ),
@@ -7244,10 +7240,6 @@ SQLITE_ONLY_SKIPPED_DIALECTS: set[str] = {
                 ),
                 "project_join_transpose_name_collision_2",
                 order_sensitive=True,
-                # DuckDB, Trino, Postgres, and Databricks execution hit an
-                # unrelated, pre-existing ORDER BY/GROUP BY rendering
-                # limitation; see issue #664.
-                skipped_dialects={"DUCKDB", "TRINO", "POSTGRES", "DATABRICKS"},
             ),
             id="project_join_transpose_name_collision_2",
         ),
