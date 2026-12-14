@@ -14,8 +14,23 @@ from pydough.relational import RelationalNode, RelationalRoot
 @dataclass
 class PyDoughRelOptTest:
     test_plan: str
+    """
+    The test plan for the relational optimization test.
+    """
+
     optimizations: list[str] | None
+    """
+    The list of optimizations to apply. If None, all optimizations from the
+    optimization pipeline are applied. The valid strings are:
+
+    * "Agg Split": performs aggregation splitting
+    """
+
     test_name: str
+    """
+    The name of the test, which should be used to generate the reference
+    solution file name.
+    """
 
     def run_test(self, file_path: str, update: bool) -> None:
         """
