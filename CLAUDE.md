@@ -80,7 +80,7 @@ User PyDough Code → UnqualifiedNode → QDAG → HybridTree → Relational →
 
 ## Tests
 
-Most tests compare generated SQL or relational plans against reference files stored alongside the test files (e.g. `tests/test_sql_generation/`). Pass `--update-tests` to regenerate them after intentional changes.
+Most tests compare generated SQL or relational plans against reference files stored alongside the test files (e.g. `tests/test_sql_generation/`). Set `PYDOUGH_UPDATE_TESTS=1` to regenerate them after intentional changes.
 
 `tests/testing_utilities.py` contains key helpers:
 - `PyDoughPandasTest` — e2e test comparing PyDough output against a pandas DataFrame
