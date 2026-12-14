@@ -3,7 +3,11 @@ Logic for converting qualified DAG nodes to Relational nodes, using hybrid
 nodes as an intermediary representation.
 """
 
-__all__ = ["convert_ast_to_relational"]
+__all__ = [
+    "convert_ast_to_relational",
+    "optimize_relational_tree",
+    "split_partial_aggregates",
+]
 
 
 import os
