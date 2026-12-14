@@ -2696,6 +2696,67 @@ SQLITE_ONLY_SKIPPED_DIALECTS: set[str] = {
         ),
         pytest.param(
             PyDoughPandasTest(
+                "lhs = regions.CALCULATE(lname=name, lsum=RELSUM(key, by=key.ASC(), cumulative=True))\n"
+                "rhs = regions.CALCULATE(rname=name, rsum=RELSUM(key, by=key.ASC(), cumulative=True))\n"
+                "result = lhs.CROSS(rhs).CALCULATE(lname, rname, lsum, rsum)",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "lname": ["AFRICA"] * 5
+                        + ["AMERICA"] * 5
+                        + ["ASIA"] * 5
+                        + ["EUROPE"] * 5
+                        + ["MIDDLE EAST"] * 5,
+                        "rname": ["AFRICA", "AMERICA", "ASIA", "EUROPE", "MIDDLE EAST"]
+                        * 5,
+                        "lsum": [0] * 5 + [1] * 5 + [3] * 5 + [6] * 5 + [10] * 5,
+                        "rsum": [0, 1, 3, 6, 10] * 5,
+                    }
+                ),
+                "complex_cross_1",
+            ),
+            id="complex_cross_1",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "lhs = customers.CALCULATE(lkey=key).TOP_K(3, by=(account_balance.ASC(), lkey.ASC()))\n"
+                "rhs = customers.CALCULATE(rkey=key).TOP_K(3, by=(account_balance.DESC(), rkey.ASC()))\n"
+                "result = lhs.CROSS(rhs).CALCULATE(lkey, rkey)",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "lkey": [7011] * 3 + [54020] * 3 + [148887] * 3,
+                        "rkey": [61453, 69321, 144232] * 3,
+                    }
+                ),
+                "complex_cross_2",
+            ),
+            id="complex_cross_2",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "ochild = orders.WHERE(customer_key < 3).CALCULATE(osum=RELSUM(total_price))\n"
+                "lhs = regions.CALCULATE(lname=name)\n"
+                "rhs = customers.TOP_K(3, by=key.ASC()).CALCULATE(rkey=key, osumsum=SUM(ochild.osum))\n"
+                "result = lhs.CROSS(rhs).CALCULATE(lname, rkey, osumsum)",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "lname": ["AFRICA"] * 3
+                        + ["AMERICA"] * 3
+                        + ["ASIA"] * 3
+                        + ["EUROPE"] * 3
+                        + ["MIDDLE EAST"] * 3,
+                        "rkey": [1, 2, 3] * 5,
+                        "osumsum": [9696218.04, 11312254.38, 0] * 5,
+                    }
+                ),
+                "complex_cross_3",
+            ),
+            id="complex_cross_3",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
                 "result = ("
                 " TPCH"
                 " .CALCULATE(avg_cust_bal=AVG(customers.account_balance))"
