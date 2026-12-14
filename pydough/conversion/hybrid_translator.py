@@ -1326,9 +1326,14 @@ class HybridTranslator:
                 # A partition child is joined onto its parent using the
                 # aggregation keys as join keys.
                 assert operation.subtree.agg_keys is not None
-                join_keys = []
-                for key in operation.subtree.agg_keys:
-                    join_keys.append((key, key))
+                partition = parent.pipeline[0]
+                assert isinstance(partition, HybridPartition)
+                join_keys = [
+                    (HybridRefExpr(name, key.typ), key)
+                    for name, key in zip(
+                        partition.key_names, operation.subtree.agg_keys, strict=True
+                    )
+                ]
 
             case HybridPartition():
                 # A partition does not need to be joined to its parent
