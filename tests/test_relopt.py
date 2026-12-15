@@ -168,7 +168,7 @@ ROOT[]
                 """
 ROOT[]
  AGGREGATE({},{customers:COUNT(c_custkey),minimum:MIN(c_custkey),matched:COUNT(o_totalprice)})
-  JOIN(c_custkey==o_custkey,LEFT,PF,SA)
+  JOIN(c_custkey==o_custkey,LEFT,PU,SA)
    SCAN(CUSTOMER,{c_custkey})
    SCAN(ORDERS,{o_custkey,o_totalprice})
                 """,
@@ -182,11 +182,11 @@ ROOT[]
                 """
 ROOT[]
  AGGREGATE({},{customers:COUNT(c_custkey),minimum:MIN(c_custkey),matched:COUNT(o_totalprice)})
-  JOIN(c_custkey==o_custkey,LEFT,PF,SA)
+  JOIN(c_custkey==o_custkey,LEFT,PU,SA)
    SCAN(CUSTOMER,{c_custkey})
    SCAN(ORDERS,{o_custkey,o_totalprice})
                 """,
-                ["Agg Split"],
+                ["Agg Split", "Agg Removal"],
                 "agg_split_and_removal_global_left_join_count",
             ),
             id="agg_split_and_removal_global_left_join_count",

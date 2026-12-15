@@ -1,7 +1,7 @@
 ROOT(columns=[('c_mktsegment', c_mktsegment), ('mean', mean), ('total', total), ('nonnull', nonnull)], orderings=[])
  PROJECT(columns={'c_mktsegment': c_mktsegment, 'mean': total / nonnull, 'nonnull': nonnull, 'total': total})
   AGGREGATE(keys={'c_mktsegment': c_mktsegment}, aggregations={'nonnull': SUM(nonnull), 'total': SUM(total)})
-   JOIN(condition=t0.c_custkey == t1.o_custkey, type=INNER, cardinality=PLURAL_UNKNOWN, reverse_cardinality=SINGULAR_ACCESS, columns={'c_mktsegment': t0.c_mktsegment, 'nonnull': t1.nonnull, 'total': t1.total})
+   JOIN(condition=t0.c_custkey == t1.o_custkey, type=INNER, cardinality=PLURAL_FILTER, reverse_cardinality=SINGULAR_ACCESS, columns={'c_mktsegment': t0.c_mktsegment, 'nonnull': t1.nonnull, 'total': t1.total})
     SCAN(table=tpch.CUSTOMER, columns={'c_custkey': c_custkey, 'c_mktsegment': c_mktsegment})
     AGGREGATE(keys={'o_custkey': o_custkey}, aggregations={'nonnull': COUNT(o_totalprice), 'total': SUM(o_totalprice)})
      SCAN(table=tpch.ORDERS, columns={'o_custkey': o_custkey, 'o_totalprice': o_totalprice})
