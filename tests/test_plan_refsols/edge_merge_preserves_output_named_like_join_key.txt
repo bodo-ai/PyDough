@@ -1,0 +1,5 @@
+ROOT(columns=[('c_custkey', c_custkey), ('order', order), ('balance', balance)], orderings=[])
+ JOIN(condition=t0.o_custkey == t1.c_custkey, type=INNER, cardinality=SINGULAR_ACCESS, reverse_cardinality=PLURAL_FILTER, columns={'balance': t1.balance, 'c_custkey': t0.c_custkey, 'order': t0.order})
+  PROJECT(columns={'c_custkey': o_totalprice * 2:numeric, 'o_custkey': o_custkey, 'order': o_orderkey})
+   SCAN(table=tpch.ORDERS, columns={'o_custkey': o_custkey, 'o_orderkey': o_orderkey, 'o_totalprice': o_totalprice})
+  SCAN(table=tpch.CUSTOMER, columns={'balance': c_acctbal, 'c_custkey': c_custkey})

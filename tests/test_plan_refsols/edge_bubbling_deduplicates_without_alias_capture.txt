@@ -1,0 +1,3 @@
+ROOT(columns=[('first', lower_n_comment), ('second', alias), ('third', lower_n_comment)], orderings=[])
+ PROJECT(columns={'alias': n_name, 'lower_n_comment': LOWER(n_comment)})
+  SCAN(table=tpch.NATION, columns={'n_comment': n_comment, 'n_name': n_name})

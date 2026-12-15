@@ -1,0 +1,4 @@
+ROOT(columns=[('n_nationkey', n_nationkey), ('pos', pos), ('rows', rows)], orderings=[])
+ PROJECT(columns={'n_nationkey': n_nationkey, 'pos': pos, 'rows': 1:numeric})
+  EXPLODE([1, 1]:array[numeric], value_name='value', index_name='pos', version='array', filtering=False, is_distinct=False, columns={'n_nationkey': n_nationkey, 'pos': pos, 'value': value})
+   SCAN(table=tpch.NATION, columns={'n_nationkey': n_nationkey})

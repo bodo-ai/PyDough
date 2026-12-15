@@ -1,0 +1,5 @@
+ROOT(columns=[('customer', o_custkey), ('total', total)], orderings=[])
+ JOIN(condition=(t0.o_custkey == t1.c_custkey) & (t0.total > t1.c_acctbal), type=INNER, cardinality=SINGULAR_FILTER, reverse_cardinality=PLURAL_UNKNOWN, columns={'o_custkey': t0.o_custkey, 'total': t0.total})
+  AGGREGATE(keys={'o_custkey': o_custkey}, aggregations={'total': SUM(o_totalprice)})
+   SCAN(table=tpch.ORDERS, columns={'o_custkey': o_custkey, 'o_totalprice': o_totalprice})
+  SCAN(table=tpch.CUSTOMER, columns={'c_acctbal': c_acctbal, 'c_custkey': c_custkey})

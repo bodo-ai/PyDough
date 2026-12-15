@@ -370,6 +370,240 @@ ROOT({nation:n_name,customer:c_name})
             ),
             id="prune_columns_strict_drops_join_outputs",
         ),
+        pytest.param(
+            PyDoughRelOptTest(
+                """
+ROOT[]
+ AGGREGATE({ps_partkey},{agg_0:COUNT(),agg_1:MAX(agg_1)})
+  JOIN((ps_partkey==l_partkey)&(ps_suppkey==l_suppkey),INNER,PU,SA,{ps_partkey:t0.ps_partkey,ps_suppkey:t0.ps_suppkey,l_partkey:t1.l_partkey,l_suppkey:t1.l_suppkey,agg_1:t1.l_quantity})
+   SCAN(PARTSUPP,{ps_partkey,ps_suppkey})
+   SCAN(LINEITEM,{l_partkey,l_suppkey,l_quantity})
+                """,
+                ["Agg Split", "Agg Removal", "Prune Columns Strict"],
+                "edge_split_composite_count_name_collisions",
+            ),
+            id="edge_split_composite_count_name_collisions",
+        ),
+        pytest.param(
+            PyDoughRelOptTest(
+                """
+ROOT[]
+ AGGREGATE({ps_partkey},{rows:COUNT(),maximum:MAX(l_quantity)})
+  JOIN((ps_partkey==l_partkey)&(ps_suppkey==l_suppkey)&(ps_availqty>l_quantity),INNER,PU,SU)
+   SCAN(PARTSUPP,{ps_partkey,ps_suppkey,ps_availqty})
+   SCAN(LINEITEM,{l_partkey,l_suppkey,l_quantity})
+                """,
+                ["Agg Split", "Prune Columns Strict"],
+                "edge_split_preserves_residual_join_predicate",
+            ),
+            id="edge_split_preserves_residual_join_predicate",
+        ),
+        pytest.param(
+            PyDoughRelOptTest(
+                """
+ROOT({order:key,rank:rank,scaled:scaled})
+ FILTER(key>100)
+  PROJECT({key:o_orderkey,scaled:o_totalprice*2,rank:RANKING(order_by=[o_orderdate,o_orderkey])})
+   SCAN(ORDERS,{o_orderkey,o_orderdate,o_totalprice})
+                """,
+                ["Projection Pullup", "Prune Columns Strict"],
+                "edge_pullup_keeps_window_below_filter",
+            ),
+            id="edge_pullup_keeps_window_below_filter",
+        ),
+        pytest.param(
+            PyDoughRelOptTest(
+                """
+ROOT({nation:n_name,tag:tag})
+ JOIN(n_nationkey==c_nationkey,LEFT,PA,SA)
+  PROJECT({n_nationkey,n_name:LOWER(n_name)})
+   SCAN(NATION,{n_nationkey,n_name})
+  PROJECT({c_nationkey,tag:DEFAULT_TO(c_name,'missing')})
+   FILTER(c_nationkey==0)
+    SCAN(CUSTOMER,{c_nationkey,c_name})
+                """,
+                ["Projection Pullup", "Prune Columns Strict"],
+                "edge_pullup_preserves_left_join_null_extension",
+            ),
+            id="edge_pullup_preserves_left_join_null_extension",
+        ),
+        pytest.param(
+            PyDoughRelOptTest(
+                """
+ROOT[]
+ AGGREGATE({n_nationkey,pos},{rows:COUNT()})
+  EXPLODE([1,1],value,pos,'array',False,False)
+   SCAN(NATION,{n_nationkey})
+                """,
+                ["Agg Removal", "Prune Columns Strict"],
+                "edge_removal_explode_index_restores_uniqueness",
+            ),
+            id="edge_removal_explode_index_restores_uniqueness",
+        ),
+        pytest.param(
+            PyDoughRelOptTest(
+                """
+ROOT[]
+ AGGREGATE({n_nationkey,value},{rows:COUNT()})
+  EXPLODE([1,5],value,pos,'array',False,False)
+   SCAN(NATION,{n_nationkey})
+                """,
+                ["Agg Removal", "Prune Columns Strict"],
+                "edge_removal_preserves_duplicate_exploded_values",
+            ),
+            id="edge_removal_preserves_duplicate_exploded_values",
+        ),
+        pytest.param(
+            PyDoughRelOptTest(
+                """
+ROOT({nation:n_name,customer:c_name})
+ FILTER((n_regionkey==1)&(c_acctbal>0))
+  JOIN(n_nationkey==c_nationkey,LEFT,PA,SA)
+   SCAN(NATION,{n_nationkey,n_regionkey,n_name})
+   SCAN(CUSTOMER,{c_nationkey,c_name,c_acctbal})
+                """,
+                ["Filter Pushdown", "Prune Columns Strict"],
+                "edge_pushdown_null_rejection_makes_inner_join",
+            ),
+            id="edge_pushdown_null_rejection_makes_inner_join",
+        ),
+        pytest.param(
+            PyDoughRelOptTest(
+                """
+ROOT({nation:n_name,customer:c_name})
+ FILTER((n_regionkey==1)&((c_acctbal>0)|ABSENT(c_acctbal)))
+  JOIN(n_nationkey==c_nationkey,LEFT,PA,SA)
+   SCAN(NATION,{n_nationkey,n_regionkey,n_name})
+   SCAN(CUSTOMER,{c_nationkey,c_name,c_acctbal})
+                """,
+                ["Filter Pushdown", "Prune Columns Strict"],
+                "edge_pushdown_null_acceptance_keeps_outer_filter",
+            ),
+            id="edge_pushdown_null_acceptance_keeps_outer_filter",
+        ),
+        pytest.param(
+            PyDoughRelOptTest(
+                """
+ROOT({order:o_orderkey,date:o_orderdate})
+ FILTER((o_custkey==7)&(RANKING(by=[o_custkey],order_by=[o_orderdate,o_orderkey])<=3))
+  SCAN(ORDERS,{o_orderkey,o_custkey,o_orderdate})
+                """,
+                ["Filter Pushdown", "Prune Columns Strict"],
+                "edge_pushdown_window_partition_predicate",
+            ),
+            id="edge_pushdown_window_partition_predicate",
+        ),
+        pytest.param(
+            PyDoughRelOptTest(
+                """
+ROOT({customer:customer,orders:orders,balance:balance})
+ JOIN(t0.o_custkey==t1.o_custkey,INNER,SF,PU,{customer:t0.o_custkey,orders:t0.total,balance:t1.total})
+  AGGREGATE({o_custkey},{total:SUM(o_totalprice)})
+   SCAN(ORDERS,{o_custkey,o_totalprice})
+  PROJECT({o_custkey:c_custkey,total:c_acctbal})
+   FILTER(c_acctbal>0)
+    SCAN(CUSTOMER,{c_custkey,c_acctbal})
+                """,
+                ["Transpose Join Aggregates", "Prune Columns Strict"],
+                "edge_transpose_resolves_aggregate_name_collisions",
+            ),
+            id="edge_transpose_resolves_aggregate_name_collisions",
+        ),
+        pytest.param(
+            PyDoughRelOptTest(
+                """
+ROOT({customer:o_custkey,total:total})
+ JOIN((o_custkey==c_custkey)&(total>c_acctbal),INNER,SF,PU)
+  AGGREGATE({o_custkey},{total:SUM(o_totalprice)})
+   SCAN(ORDERS,{o_custkey,o_totalprice})
+  SCAN(CUSTOMER,{c_custkey,c_acctbal})
+                """,
+                ["Transpose Join Aggregates", "Prune Columns Strict"],
+                "edge_transpose_preserves_aggregate_output_predicate",
+            ),
+            id="edge_transpose_preserves_aggregate_output_predicate",
+        ),
+        pytest.param(
+            PyDoughRelOptTest(
+                """
+ROOT({part:ps_partkey,supplier:ps_suppkey,quantity:l_quantity})
+ JOIN((l_partkey==ps_partkey)&(l_suppkey==ps_suppkey),INNER,SA,PF)
+  SCAN(LINEITEM,{l_partkey,l_suppkey,l_quantity})
+  SCAN(PARTSUPP,{ps_partkey,ps_suppkey})
+                """,
+                ["Substitute Join Keys", "Prune Columns Strict"],
+                "edge_substitution_removes_composite_lookup",
+            ),
+            id="edge_substitution_removes_composite_lookup",
+        ),
+        pytest.param(
+            PyDoughRelOptTest(
+                """
+ROOT({part:ps_partkey,supplier:ps_suppkey,quantity:l_quantity})
+ JOIN((l_partkey==ps_partkey)&(l_suppkey==ps_suppkey),INNER,SF,PF,{ps_partkey:t1.ps_partkey,ps_suppkey:t1.ps_suppkey,l_quantity:t0.l_quantity})
+  SCAN(LINEITEM,{l_partkey,l_suppkey,l_quantity})
+  FILTER(ps_availqty>0)
+   SCAN(PARTSUPP,{ps_partkey,ps_suppkey,ps_availqty})
+                """,
+                ["Substitute Join Keys", "Prune Columns Strict"],
+                "edge_substitution_preserves_filtering_lookup",
+            ),
+            id="edge_substitution_preserves_filtering_lookup",
+        ),
+        pytest.param(
+            PyDoughRelOptTest(
+                """
+ROOT[]
+ PROJECT({c_custkey:o_totalprice*2,order:o_orderkey,balance:c_acctbal})
+  JOIN(o_custkey==c_custkey,INNER,SA,PF)
+   SCAN(ORDERS,{o_orderkey,o_custkey,o_totalprice})
+   SCAN(CUSTOMER,{c_custkey,c_acctbal})
+                """,
+                ["Merge Projects Deep", "Prune Columns Strict"],
+                "edge_merge_preserves_output_named_like_join_key",
+            ),
+            id="edge_merge_preserves_output_named_like_join_key",
+        ),
+        pytest.param(
+            PyDoughRelOptTest(
+                """
+ROOT({first:n_name,second:alias,third:duplicate})
+ PROJECT({n_name:LOWER(n_comment),alias:n_name,duplicate:LOWER(n_comment)})
+  SCAN(NATION,{n_name,n_comment})
+                """,
+                ["Bubble Column Names", "Prune Columns Strict"],
+                "edge_bubbling_deduplicates_without_alias_capture",
+            ),
+            id="edge_bubbling_deduplicates_without_alias_capture",
+        ),
+        pytest.param(
+            PyDoughRelOptTest(
+                """
+ROOT({positive:rows>0,zero:rows==0,present:PRESENT(rows),nonnegative:ABS(distinct),sum_abs:ABS(total),fallback:DEFAULT_TO(total,0)})
+ AGGREGATE({o_custkey},{rows:COUNT(),distinct:NDISTINCT(o_orderstatus),total:SUM(o_totalprice)})
+  SCAN(ORDERS,{o_custkey,o_orderstatus,o_totalprice})
+                """,
+                ["Simplify", "Prune Columns Strict"],
+                "edge_simplify_grouped_count_bounds",
+            ),
+            id="edge_simplify_grouped_count_bounds",
+        ),
+        pytest.param(
+            PyDoughRelOptTest(
+                """
+ROOT({order:o_orderkey})
+ JOIN(o_custkey==c_custkey,INNER,SF,PU)
+  SCAN(ORDERS,{o_orderkey,o_custkey,o_totalprice})
+  FILTER(c_acctbal>0)
+   JOIN(c_nationkey==n_nationkey,INNER,SA,PA)
+    SCAN(CUSTOMER,{c_custkey,c_nationkey,c_acctbal})
+    SCAN(NATION,{n_nationkey,n_name})
+                """,
+                ["Prune Columns Strict"],
+                "edge_pruning_removes_lookup_but_keeps_filtering_join",
+            ),
+            id="edge_pruning_removes_lookup_but_keeps_filtering_join",
+        ),
     ]
 )
 def tpch_relational_rewrite_tests(request: pytest.FixtureRequest) -> PyDoughRelOptTest:

@@ -1,0 +1,7 @@
+ROOT(columns=[('ps_partkey', ps_partkey), ('agg_0', agg_0), ('agg_1', agg_1)], orderings=[])
+ AGGREGATE(keys={'ps_partkey': ps_partkey}, aggregations={'agg_0': SUM((agg_2 * agg_3)), 'agg_1': MAX(agg_1_0)})
+  JOIN(condition=(t0.ps_partkey == t1.l_partkey) & (t0.ps_suppkey == t1.l_suppkey), type=INNER, cardinality=PLURAL_UNKNOWN, reverse_cardinality=SINGULAR_ACCESS, columns={'agg_1_0': t1.agg_1_0, 'agg_2': t0.agg_2, 'agg_3': t1.agg_3, 'ps_partkey': t0.ps_partkey})
+   PROJECT(columns={'agg_2': 1:numeric, 'ps_partkey': ps_partkey, 'ps_suppkey': ps_suppkey})
+    SCAN(table=tpch.PARTSUPP, columns={'ps_partkey': ps_partkey, 'ps_suppkey': ps_suppkey})
+   AGGREGATE(keys={'l_partkey': l_partkey, 'l_suppkey': l_suppkey}, aggregations={'agg_1_0': MAX(l_quantity), 'agg_3': COUNT()})
+    SCAN(table=tpch.LINEITEM, columns={'l_partkey': l_partkey, 'l_quantity': l_quantity, 'l_suppkey': l_suppkey})
