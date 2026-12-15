@@ -195,6 +195,60 @@ ROOT[]
             PyDoughRelOptTest(
                 """
 ROOT[]
+ AGGREGATE({n_name},{tsbal:SUM(s_acctbal),tsqty:SUM(ps_availqty),tlqty:SUM(l_quantity)})
+  JOIN(s_suppkey==ps_suppkey,INNER,SA,PA)
+   JOIN(n_nationkey==s_nationkey,INNER,SA,PA)
+    SCAN(NATION)
+    SCAN(SUPPLIER)
+   JOIN((ps_partkey==l_partkey)&(ps_suppkey==l_suppkey),INNER,SA,PA)
+    SCAN(PARTSUPP)
+    SCAN(LINEITEM)
+                """,
+                ["Agg Split", "Agg Removal", "Prune Columns"],
+                "agg_split_and_removal_nested_a",
+            ),
+            id="agg_split_and_removal_nested_a",
+        ),
+        pytest.param(
+            PyDoughRelOptTest(
+                """
+ROOT[]
+ AGGREGATE({n_name},{tsbal:SUM(s_acctbal),tsqty:SUM(ps_availqty),tlqty:SUM(l_quantity)})
+  JOIN((ps_partkey==l_partkey)&(ps_suppkey==l_suppkey),INNER,SA,PA)
+   JOIN(s_suppkey==ps_suppkey,INNER,SA,PA)
+    JOIN(n_nationkey==s_nationkey,INNER,SA,PA)
+     SCAN(NATION)
+     SCAN(SUPPLIER)
+    SCAN(PARTSUPP)
+   SCAN(LINEITEM)
+                """,
+                ["Agg Split", "Agg Removal", "Prune Columns"],
+                "agg_split_and_removal_nested_b",
+            ),
+            id="agg_split_and_removal_nested_b",
+        ),
+        pytest.param(
+            PyDoughRelOptTest(
+                """
+ROOT[]
+ AGGREGATE({n_name},{tsbal:SUM(s_acctbal),tsqty:SUM(ps_availqty),tlqty:SUM(l_quantity)})
+  JOIN(n_nationkey==s_nationkey,INNER,SA,PA)
+   SCAN(NATION)
+   JOIN(s_suppkey==ps_suppkey,INNER,SA,PA)
+    SCAN(SUPPLIER)
+    JOIN((ps_partkey==l_partkey)&(ps_suppkey==l_suppkey),INNER,SA,PA)
+     SCAN(PARTSUPP)
+     SCAN(LINEITEM)
+                """,
+                ["Agg Split", "Agg Removal", "Prune Columns"],
+                "agg_split_and_removal_nested_c",
+            ),
+            id="agg_split_and_removal_nested_c",
+        ),
+        pytest.param(
+            PyDoughRelOptTest(
+                """
+ROOT[]
  AGGREGATE({c_mktsegment},{mixed:SUM(c_acctbal+o_totalprice),minimum:MIN(c_acctbal)})
   JOIN(c_custkey==o_custkey,INNER,PF,SA)
    SCAN(CUSTOMER,{c_custkey,c_mktsegment,c_acctbal})
