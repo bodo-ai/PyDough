@@ -1,0 +1,6 @@
+ROOT(columns=[('nation', n_name), ('segment', c_mktsegment), ('customers', n)], orderings=[])
+ JOIN(condition=t0.n_nationkey == t1.c_nationkey, type=LEFT, cardinality=PLURAL_ACCESS, reverse_cardinality=SINGULAR_FILTER, columns={'c_mktsegment': t1.c_mktsegment, 'c_nationkey': t1.c_nationkey, 'n': t1.n, 'n_name': t0.n_name, 'n_nationkey': t0.n_nationkey, 'n_regionkey': t0.n_regionkey})
+  FILTER(condition=n_regionkey == 1:numeric, columns={'n_name': n_name, 'n_nationkey': n_nationkey, 'n_regionkey': n_regionkey})
+   SCAN(table=tpch.NATION, columns={'n_name': n_name, 'n_nationkey': n_nationkey, 'n_regionkey': n_regionkey})
+  AGGREGATE(keys={'c_mktsegment': c_mktsegment, 'c_nationkey': c_nationkey}, aggregations={'n': COUNT()})
+   SCAN(table=tpch.CUSTOMER, columns={'c_mktsegment': c_mktsegment, 'c_nationkey': c_nationkey})

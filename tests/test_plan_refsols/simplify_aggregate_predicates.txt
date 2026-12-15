@@ -1,0 +1,3 @@
+ROOT(columns=[('rows', n), ('nonnegative', n), ('non_null', n), ('empty_possible', n > 0:numeric), ('conditional', s), ('total', DEFAULT_TO(total, 0:numeric))], orderings=[])
+ AGGREGATE(keys={}, aggregations={'n': COUNT(), 's': SUM((o_totalprice > 0:numeric)), 'total': SUM(o_totalprice)})
+  SCAN(table=tpch.ORDERS, columns={'o_totalprice': o_totalprice})

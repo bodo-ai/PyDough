@@ -1,0 +1,5 @@
+ROOT(columns=[('c_mktsegment', c_mktsegment), ('mixed', mixed), ('minimum', minimum)], orderings=[])
+ AGGREGATE(keys={'c_mktsegment': c_mktsegment}, aggregations={'minimum': MIN(c_acctbal), 'mixed': SUM((c_acctbal + o_totalprice))})
+  JOIN(condition=t0.c_custkey == t1.o_custkey, type=INNER, cardinality=PLURAL_UNKNOWN, reverse_cardinality=SINGULAR_ACCESS, columns={'c_acctbal': t0.c_acctbal, 'c_custkey': t0.c_custkey, 'c_mktsegment': t0.c_mktsegment, 'o_custkey': t1.o_custkey, 'o_totalprice': t1.o_totalprice})
+   SCAN(table=tpch.CUSTOMER, columns={'c_acctbal': c_acctbal, 'c_custkey': c_custkey, 'c_mktsegment': c_mktsegment})
+   SCAN(table=tpch.ORDERS, columns={'o_custkey': o_custkey, 'o_totalprice': o_totalprice})

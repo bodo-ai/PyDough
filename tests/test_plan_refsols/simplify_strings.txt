@@ -1,0 +1,2 @@
+ROOT(columns=[('lower', 'mixed':string), ('upper', 'SMALL':string), ('length', 3:numeric), ('matches', True:bool), ('fallback', DEFAULT_TO(LOWER(n_name), 'missing':string))], orderings=[])
+ SCAN(table=tpch.NATION, columns={'n_name': n_name})

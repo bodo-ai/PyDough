@@ -1,0 +1,7 @@
+ROOT(columns=[('nation', n_name), ('customers', n), ('named', named), ('balance', balance)], orderings=[])
+ PROJECT(columns={'balance': balance, 'c_nationkey': c_nationkey, 'n': KEEP_IF(n, (n != 0:numeric)), 'n_name': n_name, 'n_nationkey': c_nationkey, 'n_regionkey': n_regionkey, 'named': KEEP_IF(named, (n != 0:numeric))})
+  AGGREGATE(keys={'c_nationkey': n_nationkey}, aggregations={'balance': SUM(c_acctbal), 'n': COUNT(c_nationkey), 'n_name': ANYTHING(n_name), 'n_nationkey': ANYTHING(n_nationkey), 'n_regionkey': ANYTHING(n_regionkey), 'named': COUNT(c_name)})
+   JOIN(condition=t0.n_nationkey == t1.c_nationkey, type=LEFT, cardinality=PLURAL_ACCESS, reverse_cardinality=SINGULAR_FILTER, columns={'c_acctbal': t1.c_acctbal, 'c_name': t1.c_name, 'c_nationkey': t1.c_nationkey, 'n_name': t0.n_name, 'n_nationkey': t0.n_nationkey, 'n_regionkey': t0.n_regionkey})
+    FILTER(condition=n_regionkey == 1:numeric, columns={'n_name': n_name, 'n_nationkey': n_nationkey, 'n_regionkey': n_regionkey})
+     SCAN(table=tpch.NATION, columns={'n_name': n_name, 'n_nationkey': n_nationkey, 'n_regionkey': n_regionkey})
+    SCAN(table=tpch.CUSTOMER, columns={'c_acctbal': c_acctbal, 'c_name': c_name, 'c_nationkey': c_nationkey})

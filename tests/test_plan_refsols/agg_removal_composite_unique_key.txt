@@ -1,0 +1,3 @@
+ROOT(columns=[('l_orderkey', l_orderkey), ('l_linenumber', l_linenumber), ('total', total), ('mean', mean), ('nonnull', nonnull), ('rows', rows)], orderings=[])
+ PROJECT(columns={'l_linenumber': l_linenumber, 'l_orderkey': l_orderkey, 'mean': l_quantity, 'nonnull': IFF(PRESENT(l_comment), 1:numeric, 0:numeric), 'rows': 1:numeric, 'total': l_extendedprice})
+  SCAN(table=tpch.LINEITEM, columns={'l_comment': l_comment, 'l_extendedprice': l_extendedprice, 'l_linenumber': l_linenumber, 'l_orderkey': l_orderkey, 'l_quantity': l_quantity})

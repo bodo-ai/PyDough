@@ -1,0 +1,7 @@
+ROOT(columns=[('customer', o_custkey), ('total', total), ('segment', c_mktsegment)], orderings=[])
+ PROJECT(columns={'c_custkey': o_custkey, 'c_mktsegment': c_mktsegment, 'o_custkey': o_custkey, 'total': total})
+  AGGREGATE(keys={'o_custkey': o_custkey}, aggregations={'c_custkey': ANYTHING(c_custkey), 'c_mktsegment': ANYTHING(c_mktsegment), 'total': SUM(o_totalprice)})
+   JOIN(condition=t0.o_custkey == t1.c_custkey, type=INNER, cardinality=SINGULAR_FILTER, reverse_cardinality=PLURAL_UNKNOWN, columns={'c_custkey': t1.c_custkey, 'c_mktsegment': t1.c_mktsegment, 'o_custkey': t0.o_custkey, 'o_totalprice': t0.o_totalprice})
+    SCAN(table=tpch.ORDERS, columns={'o_custkey': o_custkey, 'o_totalprice': o_totalprice})
+    FILTER(condition=c_mktsegment == 'AUTOMOBILE':string, columns={'c_custkey': c_custkey, 'c_mktsegment': c_mktsegment})
+     SCAN(table=tpch.CUSTOMER, columns={'c_custkey': c_custkey, 'c_mktsegment': c_mktsegment})
