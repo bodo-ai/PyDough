@@ -2204,6 +2204,66 @@ def get_day_name(dt: pd.Timestamp):
             ),
             id="simplification_4",
         ),
+        pytest.param(
+            PyDoughPandasTest(
+                "result = (\n"
+                "   cars.CALCULATE(\n"
+                "      _id,\n"
+                "      n=COUNT(sale_records.WHERE(salesperson.first_name == 'John')._id),\n"
+                "   )\n"
+                "   .WHERE(n > 0)\n"
+                ")",
+                "Dealership",
+                lambda: pd.DataFrame(
+                    {
+                        "_id": [3, 4, 6],
+                        "n": [1, 3, 1],
+                    }
+                ),
+                "redundant_agg_removal_key_collision_1",
+            ),
+            id="redundant_agg_removal_key_collision_1",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "result = (\n"
+                "   cars.CALCULATE(\n"
+                "      _id,\n"
+                "      n=COUNT(sale_records.WHERE(car.make == 'Toyota')._id),\n"
+                "   )\n"
+                "   .WHERE(n > 0)\n"
+                ")",
+                "Dealership",
+                lambda: pd.DataFrame(
+                    {
+                        "_id": [1],
+                        "n": [2],
+                    }
+                ),
+                "redundant_agg_removal_key_collision_2",
+            ),
+            id="redundant_agg_removal_key_collision_2",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "result = (\n"
+                "   cars.CALCULATE(\n"
+                "      _id,\n"
+                "      total=SUM(sale_records.WHERE(salesperson.first_name == 'John').sale_price),\n"
+                "   )\n"
+                "   .WHERE(total > 0)\n"
+                ")",
+                "Dealership",
+                lambda: pd.DataFrame(
+                    {
+                        "_id": [3, 4, 6],
+                        "total": [47000.0, 142000.0, 26000.0],
+                    }
+                ),
+                "redundant_agg_removal_key_collision_sum",
+            ),
+            id="redundant_agg_removal_key_collision_sum",
+        ),
     ],
 )
 def defog_custom_pipeline_test_data(request) -> PyDoughPandasTest:

@@ -285,15 +285,16 @@ def aggregation_uniqueness_helper(
             node._input, input_uniqueness = aggregation_uniqueness_helper(node.input)
             agg_keys: frozenset[str] = frozenset(node.keys)
             output_uniqueness: set[frozenset[str]] = {agg_keys}
-            for unique_set in input_uniqueness:
-                if agg_keys.issuperset(unique_set):
-                    node = delete_aggregation(node)
-                    # If deleting the aggregation, then the uniqueness of the
-                    # input is propagated through the new projection.
-                    output_uniqueness = bubble_uniqueness(
-                        input_uniqueness, node.columns, None
-                    )
-                    break
+            # Translate the input's uniqueness through the grouping keys:
+            # non-empty means the keys already match a known-unique set of
+            # the input, so the aggregation is redundant.
+            if bubble_uniqueness(input_uniqueness, node.keys, None):
+                node = delete_aggregation(node)
+                # If deleting the aggregation, then the uniqueness of the
+                # input is propagated through the new projection.
+                output_uniqueness = bubble_uniqueness(
+                    input_uniqueness, node.columns, None
+                )
 
             if isinstance(node, Aggregate):
                 # If the aggregation was not deleted, attempt to rewrite
