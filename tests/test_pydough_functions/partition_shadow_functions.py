@@ -76,3 +76,51 @@ def shadowed_filtered():
         .CALCULATE(name, n=COUNT(nations.customers))
         .ORDER_BY(name.ASC())
     )
+
+
+def type_changing_shadow():
+    return (
+        nations.CALCULATE(region_key=STRING(region_key))
+        .PARTITION(name="groups", by=region_key)
+        .CALCULATE(region_key, highest=MAX(nations.region.key))
+        .ORDER_BY(region_key.ASC())
+    )
+
+
+def defog_shadowed_count():
+    return (
+        treatments.CALCULATE(
+            treatment_id=JOIN_STRINGS("-", doctor.first_name, doctor.last_name)
+        )
+        .PARTITION(name="g", by=treatment_id)
+        .CALCULATE(
+            treatment_id, n=COUNT(treatments), d=NDISTINCT(treatments.doctor.doc_id)
+        )
+        .ORDER_BY(treatment_id.ASC())
+    )
+
+
+def defog_renamed_count():
+    return (
+        treatments.CALCULATE(
+            doctor_label=JOIN_STRINGS("-", doctor.first_name, doctor.last_name)
+        )
+        .PARTITION(name="g", by=doctor_label)
+        .CALCULATE(
+            doctor_label, n=COUNT(treatments), d=NDISTINCT(treatments.doctor.doc_id)
+        )
+        .ORDER_BY(doctor_label.ASC())
+    )
+
+
+def nested_partition_aggregation():
+    return (
+        orders.PARTITION(name="dates", by=order_date)
+        .CALCULATE(order_year=YEAR(order_date))
+        .PARTITION(name="years", by=order_year)
+        .CALCULATE(n_orders_in_year=COUNT(dates.orders))
+        .dates.CALCULATE(
+            order_date, pct_of_year=100.0 * COUNT(orders) / n_orders_in_year
+        )
+        .TOP_K(3, by=(pct_of_year.DESC(), order_date.ASC()))
+    )

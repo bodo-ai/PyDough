@@ -1327,13 +1327,17 @@ class HybridTranslator:
                 # aggregation keys as join keys.
                 assert operation.subtree.agg_keys is not None
                 partition = parent.pipeline[0]
-                assert isinstance(partition, HybridPartition)
-                join_keys = [
-                    (HybridRefExpr(name, key.typ), key)
-                    for name, key in zip(
-                        partition.key_names, operation.subtree.agg_keys, strict=True
-                    )
-                ]
+                if isinstance(partition, HybridPartition):
+                    join_keys = [
+                        (HybridRefExpr(name, key.typ), key)
+                        for name, key in zip(
+                            partition.key_names, operation.subtree.agg_keys, strict=True
+                        )
+                    ]
+                else:
+                    # Nested partition children can be joined to another child
+                    # rather than directly to a partition.
+                    join_keys = [(key, key) for key in operation.subtree.agg_keys]
 
             case HybridPartition():
                 # A partition does not need to be joined to its parent

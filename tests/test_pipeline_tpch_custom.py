@@ -320,6 +320,32 @@ SQLITE_ONLY_SKIPPED_DIALECTS: set[str] = {
     params=[
         pytest.param(
             PyDoughPandasTest(
+                """
+result = (
+    orders
+    .PARTITION(name="dates", by=order_date)
+    .CALCULATE(order_year=YEAR(order_date))
+    .PARTITION(name="years", by=order_year)
+    .CALCULATE(n_orders_in_year=COUNT(dates.orders))
+    .dates
+    .CALCULATE(order_date, pct_of_year=100.0 * COUNT(orders) / n_orders_in_year)
+    .TOP_K(3, by=(pct_of_year.DESC(), order_date.ASC()))
+)
+                """,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "order_date": ["1998-01-21", "1998-03-21", "1998-02-16"],
+                        "pct_of_year": [0.522365, 0.517875, 0.517127],
+                    }
+                ),
+                "nested_partition_child_aggregation",
+                order_sensitive=True,
+            ),
+            id="nested_partition_child_aggregation",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
                 simple_scan_top_five,
                 "TPCH",
                 lambda: pd.DataFrame(
