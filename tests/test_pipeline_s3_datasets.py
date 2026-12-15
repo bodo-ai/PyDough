@@ -251,6 +251,34 @@ result = employee.WHERE(has_customer_expr).CALCULATE(
             ),
             id="double_quoting_alias",
         ),
+        pytest.param(
+            PyDoughPandasTest(
+                """
+result = (
+    employee.CALCULATE(
+        t1=SUM(
+            employee.customer.CALCULATE(
+                w=DEFAULT_TO(KEEP_IF(customer_id, country == "USA"), 0)
+            ).w
+        )
+    )
+    .CALCULATE(t5=MIN(customer.customer_id))
+    .CALCULATE(t6=MIN(employee.hire_date))
+    .CALCULATE(employee_id, t1)
+    .ORDER_BY(employee_id.ASC())
+)
+                """,
+                "chinook",
+                lambda: pd.DataFrame(
+                    {
+                        "employee_id": [1, 2, 3, 4, 5, 6, 7, 8],
+                        "t1": [0, 286, 0, 0, 0, 0, 0, 0],
+                    }
+                ),
+                "agg_removal_renamed_key_alias",
+            ),
+            id="agg_removal_renamed_key_alias",
+        ),
     ],
 )
 def s3_datasets_test_data(request) -> PyDoughPandasTest:
