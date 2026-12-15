@@ -4598,3 +4598,9 @@ def duplicate_top_k_merged_into_root():
         .TOP_K(5, by=(c1.ASC(), c2.ASC(), oid.ASC()))
         .ORDER_BY(c1.ASC(), oid.ASC())
     )
+
+
+def partition_equality_name():
+    qa = orders.PARTITION(name="a", by=order_priority)
+    qb = orders.PARTITION(name="b", by=order_priority)
+    return TPCH.CALCULATE(n_a=COUNT(qa), n_b=COUNT(qb))

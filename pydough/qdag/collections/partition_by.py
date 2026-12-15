@@ -178,4 +178,5 @@ class PartitionBy(ChildOperator):
             and self._ancestor_context == other._ancestor_context
             and self._child == other._child
             and self._keys == other._keys
+            and self._name == other._name
         )
