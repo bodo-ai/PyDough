@@ -10,6 +10,7 @@ The following is a set of guidelines for contributing to PyDough, which is hoste
 - [How Can I Contribute?](#how-can-i-contribute)
     - [Reporting Bugs](#reporting-bugs)
     - [Your First Code Contribution](#your-first-code-contribution)
+    - [Testing](#testing)
     - [Pull Requests](#pull-requests)
 - [Community Support](#community-support)
 
@@ -36,6 +37,36 @@ We welcome contributions from everyone! To get started:
 2. Follow the instructions in the repository's README to set up the project.
 3. Check the [good first issue label](https://github.com/bodo-ai/pydough/labels/good%20first%20issue) for beginner-friendly tasks.
 4. Create a branch, make your changes, and open a pull request!
+
+### Testing
+
+- Most PRs should include end-to-end tests: we almost always prefer them over low-level/unit tests, i.e., testing the full workflow rather than individual components. Add a new case to the relevant fixture (e.g. `tpch_custom_pipeline_test_data` in `tests/test_pipeline_tpch_custom.py`) instead of hand-building low-level structures. See this [PR](https://github.com/bodo-ai/PyDough/pull/656) for an example:
+  - The `PyDoughPandasTest` entry checks the relational plan, SQL plan, and output together, against every dialect by default unless specified otherwise.
+  - The SQL/relational plans are compared against generated reference files, regenerate them with `PYDOUGH_UPDATE_TESTS=1` rather than writing them by hand.
+  - The test name in the entry (matching its `pytest.param` id) is used to name the generated reference files, so it must not reuse an existing name.
+  - This generates new SQL/relational reference files alongside the test, check those in too.
+
+  Also, see `CLAUDE.md` for details.
+- Commit messages must include `[run ci]` (or `[run all]`) to trigger CI on your PR — without it, GitHub Actions won't run the tests. 
+  - `[run ci]` runs only the core suite; 
+  - `[run all]` also runs every dialect-specific job (Snowflake, Trino, MySQL, Postgres, Oracle, Databricks, DuckDB, BodoSQL), so use `[run all]` when your change could affect dialect-specific SQL generation.
+- To run a single test locally:
+  ```bash
+  uv run pytest tests/test_pipeline_tpch_custom.py -k "test_name"
+  ```
+- To run only the non-execution tests (fast, no DB needed):
+  ```bash
+  uv run pytest tests -m "not execute"
+  ```
+- To run a single test against one dialect only (e.g. SQLite):
+  ```bash
+  uv run pytest tests/test_pipeline_tpch_custom.py -k "test_name-sqlite"
+  ```
+- To run the core suite locally without installing dialect-specific extras (Snowflake, BodoSQL, etc.):
+  ```bash
+  uv run pytest tests/ -m "not (snowflake or mysql or postgres or sf_masked or s3 or bodosql or oracle or trino or databricks or duckdb)" -rs
+  ```
+- After an intentional change to generated SQL/relational output, regenerate the reference files with `PYDOUGH_UPDATE_TESTS=1 uv run pytest -svvW ignore tests`, then actually review that the changes are correct. A green run after regeneration doesn't by itself confirm the new output is correct (see `CLAUDE.md` for the verification steps).
 
 ### Pull Requests
 
