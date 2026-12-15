@@ -58,10 +58,10 @@ ROOT[]
         pytest.param(
             PyDoughRelOptTest(
                 """
-ROOT({result:x,status:status,date:date,s:s,r:r,p:p},[status DESC NULLS FIRST],5)
+ROOT({result:x,status:status,date:date,s:s,r:r,p:p,previous:previous,following:following,running:running},[status DESC NULLS FIRST],5)
  LIMIT[10,[status]]
   FILTER(x>0)
-   PROJECT({x:o_orderkey+1,status:o_orderstatus,date:o_orderdate,s:RELSUM(o_orderkey,by=[o_custkey],order_by=[o_orderdate DESC NULLS FIRST],cumulative=True,frame=('ROWS',(-2,0))),r:RANKING(order_by=[o_orderdate]),p:PREV(o_orderkey,order_by=[o_orderdate],n=2)})
+   PROJECT({x:o_orderkey+1,status:o_orderstatus,date:o_orderdate,s:RELSUM(o_orderkey,by=[o_custkey],order_by=[o_orderdate DESC NULLS FIRST],frame=(-2,0)),r:RANKING(order_by=[o_orderdate]),p:PREV(o_orderkey,order_by=[o_orderdate],n=2),previous:RELSUM(o_orderkey,order_by=[o_orderdate],frame=(None,-1)),following:RELSUM(o_orderkey,order_by=[o_orderdate],frame=(1,None)),running:RELSUM(o_orderkey,order_by=[o_orderdate],cumulative=True)})
     SCAN[ORDERS]
                 """,
                 None,
@@ -196,8 +196,8 @@ ROOT[]
                 """
 ROOT[]
  AGGREGATE({n_name},{tsbal:SUM(s_acctbal),tsqty:SUM(ps_availqty),tlqty:SUM(l_quantity)})
-  JOIN(s_suppkey==ps_suppkey,INNER,SA,PA)
-   JOIN(n_nationkey==s_nationkey,INNER,SA,PA)
+  JOIN(s_suppkey==ps_suppkey,INNER,PA,SA)
+   JOIN(n_nationkey==s_nationkey,INNER,PA,SA)
     SCAN(NATION)
     SCAN(SUPPLIER)
    JOIN((ps_partkey==l_partkey)&(ps_suppkey==l_suppkey),INNER,SA,PA)
@@ -760,6 +760,54 @@ PROJECT({x:RANKING()})
 """,
             "requires order_by",
             id="missing_window_order",
+        ),
+        pytest.param(
+            """
+PROJECT({x:RELSUM(n_nationkey,order_by=[n_nationkey],frame=('ROWS',(-2,0)))})
+ SCAN(NATION)
+""",
+            "frame must be a tuple of two integers or None",
+            id="invalid_window_frame_format",
+        ),
+        pytest.param(
+            """
+PROJECT({x:RELSUM(n_nationkey,order_by=[n_nationkey],frame=(-1.5,0))})
+ SCAN(NATION)
+""",
+            "frame must be a tuple of two integers or None",
+            id="invalid_window_frame_bound",
+        ),
+        pytest.param(
+            """
+PROJECT({x:RELSUM(n_nationkey,order_by=[n_nationkey],frame=(False,0))})
+ SCAN(NATION)
+""",
+            "frame must be a tuple of two integers or None",
+            id="boolean_window_frame_bound",
+        ),
+        pytest.param(
+            """
+PROJECT({x:RELSUM(n_nationkey,order_by=[n_nationkey],frame=(1,-1))})
+ SCAN(NATION)
+""",
+            "frame lower bound must not exceed upper bound",
+            id="reversed_window_frame",
+        ),
+        pytest.param(
+            """
+PROJECT({x:RELSUM(n_nationkey,order_by=[n_nationkey],cumulative=True,frame=(None,0))})
+ SCAN(NATION)
+""",
+            "cumulative and frame cannot be used together",
+            id="cumulative_and_frame",
+        ),
+        pytest.param(
+            """
+PROJECT({x:RELSUM(n_nationkey,order_by=[n_nationkey],cumulative=False,frame=(-1,0))})
+ SCAN(NATION)
+""",
+            "cumulative and frame cannot be used together",
+            id="cumulative_false_and_frame",
         ),
         pytest.param(
             """

@@ -236,7 +236,11 @@ def parse_relational_plan(plan: str) -> RelationalNode:
 
     * Window `by` and `order_by` arguments are lists of expressions and
       ordering keys, respectively. Other keyword values use Python literal
-      syntax (including tuples for frames).
+      syntax. `frame` is a `(lower, upper)` tuple: negative and positive
+      integers mean rows before and after the current row, zero means the
+      current row, and None means unbounded preceding or following. Bounds
+      must be ordered. `cumulative=True` is equivalent to `frame=(None, 0)`;
+      `cumulative` and `frame` cannot be specified together.
 
     Args:
         `plan`: the indented compact relational plan to parse.
@@ -596,6 +600,24 @@ class PlanExpressions:
                 key: parse_literal_value(ast.parse(value, mode="eval").body)
                 for key, value in keywords.items()
             }
+            # Match the window frame syntax used by PyDough and SQL generation.
+            if "frame" in kwargs:
+                if "cumulative" in kwargs:
+                    raise ValueError("cumulative and frame cannot be used together")
+                frame = kwargs["frame"]
+                if (
+                    not isinstance(frame, tuple)
+                    or len(frame) != 2
+                    or any(
+                        type(bound) is not int and bound is not None for bound in frame
+                    )
+                ):
+                    raise ValueError("frame must be a tuple of two integers or None")
+                lower, upper = frame
+                if lower is not None and upper is not None and lower >= upper:
+                    raise ValueError(
+                        "frame lower bound must be less than the upper bound"
+                    )
             return WindowCallExpression(
                 operator,
                 self.call(operator, args).data_type,
