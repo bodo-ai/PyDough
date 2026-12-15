@@ -8,7 +8,7 @@ groups by ``country`` even though its output column is called ``customer_id``.
 """
 
 from pydough.conversion.agg_removal import remove_redundant_aggs
-from pydough.pydough_operators import SUM
+from pydough.pydough_operators import ADD, SUM
 from pydough.relational import (
     Aggregate,
     CallExpression,
@@ -79,4 +79,25 @@ def test_key_on_a_unique_column_is_still_removed() -> None:
 
     assert isinstance(root.input, Project), (
         "the aggregation over a unique key should be replaced with a projection"
+    )
+
+
+def test_computed_key_over_a_unique_column_keeps_the_aggregation() -> None:
+    """
+    A key expression that computes a value from a unique column does not group
+    by that column: distinct rows can still share the computed key, so the
+    aggregation must stay.
+    """
+    customer_id = make_relational_column_reference("customer_id")
+    computed_key = CallExpression(
+        ADD,
+        NumericType(),
+        [customer_id, make_relational_column_reference("customer_id")],
+    )
+    root = make_root({"computed_id": computed_key}, "country")
+
+    remove_redundant_aggs(root)
+
+    assert isinstance(root.input, Aggregate), (
+        "a computed key expression is not proof that its inputs are unique"
     )

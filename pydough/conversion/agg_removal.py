@@ -10,7 +10,7 @@ import pydough.pydough_operators as pydop
 from pydough.relational import (
     Aggregate,
     CallExpression,
-    ColumnReferenceFinder,
+    ColumnReference,
     EmptySingleton,
     Explode,
     Filter,
@@ -290,12 +290,13 @@ def aggregation_uniqueness_helper(
             # must be compared by the columns they reference, not by their
             # output names. A key whose output name only happens to match a
             # unique input column (e.g. renamed by a CALCULATE) does not group
-            # by that column, so the aggregation is not redundant.
-            key_finder: ColumnReferenceFinder = ColumnReferenceFinder()
-            for key_expr in node.keys.values():
-                key_expr.accept(key_finder)
+            # by that column, so the aggregation is not redundant. Only direct
+            # column references prove the grouping key: a computed key expression
+            # can map distinct unique rows to the same group.
             key_inputs: frozenset[str] = frozenset(
-                ref.name for ref in key_finder.get_column_references()
+                key.name
+                for key in node.keys.values()
+                if isinstance(key, ColumnReference)
             )
             for unique_set in input_uniqueness:
                 if key_inputs.issuperset(unique_set):
