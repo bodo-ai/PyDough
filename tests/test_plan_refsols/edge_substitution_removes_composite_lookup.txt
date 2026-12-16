@@ -1,0 +1,2 @@
+ROOT(columns=[('part', ps_partkey), ('supplier', ps_suppkey), ('quantity', l_quantity)], orderings=[])
+ SCAN(table=tpch.LINEITEM, columns={'l_quantity': l_quantity, 'ps_partkey': l_partkey, 'ps_suppkey': l_suppkey})

@@ -1,0 +1,4 @@
+ROOT(columns=[('n_nationkey', n_nationkey), ('value', value), ('rows', rows)], orderings=[])
+ AGGREGATE(keys={'n_nationkey': n_nationkey, 'value': value}, aggregations={'rows': COUNT()})
+  EXPLODE([1, 5]:array[numeric], value_name='value', index_name='pos', version='array', filtering=False, is_distinct=False, columns={'n_nationkey': n_nationkey, 'pos': pos, 'value': value})
+   SCAN(table=tpch.NATION, columns={'n_nationkey': n_nationkey})

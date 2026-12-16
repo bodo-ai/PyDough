@@ -1,0 +1,2 @@
+ROOT(columns=[('year', 1996:numeric), ('quarter', 2:numeric), ('hour', 12:numeric), ('rolled', DATETIME(o_orderdate, 'start of month':string, '+1 month':string)), ('literal', datetime.date(1997, 2, 1):datetime), ('quarter_match', ISIN(MONTH(o_orderdate), [4, 5, 6]:array[numeric])), ('impossible', KEEP_IF(False:bool, PRESENT(o_orderdate)))], orderings=[])
+ SCAN(table=tpch.ORDERS, columns={'o_orderdate': o_orderdate})

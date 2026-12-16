@@ -1,0 +1,3 @@
+ROOT(columns=[('positive', True:bool), ('zero', rows == 0:numeric), ('present', True:bool), ('nonnegative', distinct), ('sum_abs', ABS(total)), ('fallback', DEFAULT_TO(total, 0:numeric))], orderings=[])
+ AGGREGATE(keys={'o_custkey': o_custkey}, aggregations={'distinct': NDISTINCT(o_orderstatus), 'rows': COUNT(), 'total': SUM(o_totalprice)})
+  SCAN(table=tpch.ORDERS, columns={'o_custkey': o_custkey, 'o_orderstatus': o_orderstatus, 'o_totalprice': o_totalprice})

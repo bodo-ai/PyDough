@@ -1,0 +1,3 @@
+ROOT(columns=[('l_orderkey', l_orderkey), ('total', total), ('rows', rows)], orderings=[])
+ AGGREGATE(keys={'l_orderkey': l_orderkey}, aggregations={'rows': COUNT(), 'total': SUM(l_extendedprice)})
+  SCAN(table=tpch.LINEITEM, columns={'l_extendedprice': l_extendedprice, 'l_linenumber': l_linenumber, 'l_orderkey': l_orderkey})

@@ -1,0 +1,4 @@
+ROOT(columns=[('nation', n_name), ('part', value), ('index', idx), ('element', element), ('position', pos)], orderings=[])
+ EXPLODE([1, 2]:array[numeric], value_name='element', index_name='pos', version='array', filtering=True, is_distinct=False, columns={'element': element, 'idx': idx, 'n_name': n_name, 'pos': pos, 'value': value})
+  EXPLODE(n_name, value_name='value', index_name='idx', version='string', delimiter=',', filtering=False, is_distinct=True, columns={'idx': idx, 'n_name': n_name, 'value': value})
+   SCAN(table=tpch.NATION, columns={'n_name': n_name})

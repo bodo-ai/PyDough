@@ -1,0 +1,4 @@
+ROOT(columns=[('nation', n_name), ('customer', c_name)], orderings=[])
+ JOIN(condition=t0.n_nationkey == t1.c_nationkey, type=INNER, cardinality=PLURAL_ACCESS, reverse_cardinality=SINGULAR_ACCESS, columns={'c_name': t1.c_name, 'c_nationkey': t1.c_nationkey, 'n_name': t0.n_name, 'n_nationkey': t0.n_nationkey})
+  SCAN(table=tpch.NATION, columns={'n_name': n_name, 'n_nationkey': n_nationkey})
+  SCAN(table=tpch.CUSTOMER, columns={'c_name': c_name, 'c_nationkey': c_nationkey})
