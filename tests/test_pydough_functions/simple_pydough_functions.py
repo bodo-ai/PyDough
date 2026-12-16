@@ -4617,3 +4617,9 @@ def cross_table_scan_child_aggregation():
         )
         .ORDER_BY(moment_id.ASC(), customer_id.ASC())
     )
+
+
+def partition_equality_name():
+    qa = orders.PARTITION(name="a", by=order_priority)
+    qb = orders.PARTITION(name="b", by=order_priority)
+    return TPCH.CALCULATE(n_a=COUNT(qa), n_b=COUNT(qb))
