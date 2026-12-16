@@ -138,6 +138,53 @@ def decompose_aggregations(node: Aggregate, session: PyDoughSession) -> Relation
     return Project(new_aggregate, project_columns)
 
 
+def reserve_bottom_key_name(
+    candidate: str,
+    value: RelationalExpression,
+    input_keys: dict[str, RelationalExpression],
+    input_aggs: dict[str, CallExpression],
+    join: Join,
+    agg_input_name: str | None,
+) -> str:
+    """
+    Finds a name for `value` to become a grouping key of the bottom-side
+    aggregate being built beneath `join`, freshening `candidate` via
+    `build_new_ref_name` whenever it is already claimed by something else: an
+    existing bottom key or pushed aggregation with a different value, or a
+    join output column belonging to the other input. Reuses `candidate`
+    unchanged if it is free, or if it already maps to an identical value
+    (e.g. a column already reserved via `side_keys`).
+
+    Args:
+        `candidate`: The name to try first.
+        `value`: The expression that will be stored under the returned name.
+        `input_keys`: The bottom aggregate's keys collected so far.
+        `input_aggs`: The bottom aggregate's aggregations collected so far.
+        `join`: The join the bottom aggregate is being pushed beneath.
+        `agg_input_name`: The alias of the join input receiving the push.
+
+    Returns:
+        A name safe to use as a key of `input_keys` for `value`.
+    """
+    name: str = candidate
+    idx: int = 0
+    while True:
+        existing_key: RelationalExpression | None = input_keys.get(name)
+        existing_col: RelationalExpression | None = join.columns.get(name)
+        collision: bool = (
+            (existing_key is not None and existing_key != value)
+            or name in input_aggs
+            or (
+                isinstance(existing_col, ColumnReference)
+                and existing_col.input_name != agg_input_name
+            )
+        )
+        if not collision:
+            return name
+        name = build_new_ref_name(candidate, idx)
+        idx += 1
+
+
 def transpose_aggregate_join(
     node: Aggregate,
     join: Join,
@@ -245,24 +292,32 @@ def transpose_aggregate_join(
         if {col.input_name for col in finder.get_column_references()} == {
             agg_input_name
         }:
-            if isinstance(transposed_agg_key, ColumnReference):
-                input_keys[transposed_agg_key.name] = add_input_name(
-                    transposed_agg_key, None
-                )
-            else:
-                if agg_key_name in join.columns and (
-                    agg_key_name in input_keys or agg_key_name in input_aggs
-                ):
-                    # An edge cases that is theoretically possible but never
-                    # encountered so far, and where the behavior is undefined.
-                    raise NotImplementedError("Undefined behavior")
-                input_keys[agg_key_name] = add_input_name(transposed_agg_key, None)
-                join.columns[agg_key_name] = ColumnReference(
-                    agg_key_name, agg_key.data_type, agg_input_name
-                )
-                node.keys[agg_key_name] = ColumnReference(
-                    agg_key_name, agg_key.data_type
-                )
+            # Pick the name of the bottom-side key, freshening it if it would
+            # otherwise collide with an existing key/aggregation/column name
+            # that holds something else (see issue #651).
+            candidate_value: RelationalExpression = add_input_name(
+                transposed_agg_key, None
+            )
+            candidate_name: str = (
+                transposed_agg_key.name
+                if isinstance(transposed_agg_key, ColumnReference)
+                else agg_key_name
+            )
+            bottom_key_name: str = reserve_bottom_key_name(
+                candidate_name,
+                candidate_value,
+                input_keys,
+                input_aggs,
+                join,
+                agg_input_name,
+            )
+            input_keys[bottom_key_name] = candidate_value
+            join.columns[bottom_key_name] = ColumnReference(
+                bottom_key_name, agg_key.data_type, agg_input_name
+            )
+            node.keys[agg_key_name] = ColumnReference(
+                bottom_key_name, agg_key.data_type
+            )
             projection_columns[agg_key_name] = ColumnReference(
                 agg_key_name, agg_key.data_type
             )
