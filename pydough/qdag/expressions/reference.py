@@ -63,4 +63,5 @@ class Reference(PyDoughExpressionQDAG):
             isinstance(other, Reference)
             and self.term_name == other.term_name
             and self.pydough_type == other.pydough_type
+            and self.collection.equals(other.collection)
         )

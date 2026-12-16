@@ -1,0 +1,20 @@
+WITH _s0 AS (
+  SELECT
+    SUM(first.v) AS sum_v
+  FROM (VALUES
+    ROW(1),
+    ROW(2),
+    ROW(3)) AS first(v)
+), _s1 AS (
+  SELECT
+    SUM(second.v) AS sum_v
+  FROM (VALUES
+    ROW(10),
+    ROW(20),
+    ROW(30)) AS second(v)
+)
+SELECT
+  COALESCE(_s0.sum_v, 0) AS sum_first,
+  COALESCE(_s1.sum_v, 0) AS sum_second
+FROM _s0 AS _s0
+CROSS JOIN _s1 AS _s1

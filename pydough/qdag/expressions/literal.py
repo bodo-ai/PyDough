@@ -48,8 +48,12 @@ class Literal(PyDoughExpressionQDAG):
         return repr(self.value)
 
     def equals(self, other: object) -> bool:
+        # NOTE: If this is changed, the equals() method of LiteralExpression might
+        # also needs to be changed to match.
         return (
             isinstance(other, Literal)
             and (self.pydough_type == other.pydough_type)
             and (self.value == other.value)
+            and (type(self.value) is type(other.value))
+            and (repr(self.value) == repr(other.value))
         )

@@ -1,2 +1,2 @@
 ROOT(columns=[('idx', idx), ('color', color)], orderings=[])
- GENERATED_TABLE(DataframeCollection(name='rainbow', shape=(8, 2), columns=['idx', 'color']))
+ GENERATED_TABLE(DataframeCollection(name='rainbow', shape=(8, 2), columns=['idx', 'color'], content_hash=00204f74a1feacec))

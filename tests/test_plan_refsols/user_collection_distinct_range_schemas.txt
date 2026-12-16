@@ -1,0 +1,6 @@
+ROOT(columns=[('sum_first', DEFAULT_TO(sum_x, 0:numeric)), ('sum_second', DEFAULT_TO(sum_y, 0:numeric))], orderings=[])
+ JOIN(condition=True:bool, type=INNER, cardinality=PLURAL_ACCESS, reverse_cardinality=PLURAL_ACCESS, columns={'sum_x': t0.sum_x, 'sum_y': t1.sum_y})
+  AGGREGATE(keys={}, aggregations={'sum_x': SUM(x)})
+   GENERATED_TABLE(RangeCollection('first', x=range(1, 4)))
+  AGGREGATE(keys={}, aggregations={'sum_y': SUM(y)})
+   GENERATED_TABLE(RangeCollection('second', y=range(10, 14)))

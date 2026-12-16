@@ -41,9 +41,13 @@ class LiteralExpression(RelationalExpression):
             return f"Literal(value={self.value!r}, type={self.data_type})"
 
     def equals(self, other: object) -> bool:
+        # NOTE: If this is changed, the equals() method of Literal might
+        # also needs to be changed to match.
         return (
             isinstance(other, LiteralExpression)
             and (self.value == other.value)
+            and (type(self.value) is type(other.value))
+            and (repr(self.value) == repr(other.value))
             and super().equals(other)
         )
 

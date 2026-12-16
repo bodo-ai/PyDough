@@ -3898,6 +3898,210 @@ def partition_by_child_reference():
     )
 
 
+def partition_same_keys_different_filter():
+    """
+    Test that two PARTITION calls using the same grouping keys
+    but different WHERE filters on their input collection are not treated as
+    equal.
+    """
+    by_status_1995 = (
+        orders.WHERE(YEAR(order_date) == 1995)
+        .PARTITION(name="g1995", by=order_status)
+        .CALCULATE(v=SUM(orders.total_price))
+    )
+    by_status_1996 = (
+        orders.WHERE(YEAR(order_date) == 1996)
+        .PARTITION(name="g1996", by=order_status)
+        .CALCULATE(v=SUM(orders.total_price))
+    )
+    return TPCH.CALCULATE(
+        total_1995=SUM(by_status_1995.v),
+        total_1996=SUM(by_status_1996.v),
+    )
+
+
+def partition_same_keys_different_filter_shared_name():
+    """
+    Variation of `partition_same_keys_different_filter`: same
+    two differently-filtered PARTITION calls, but this time both are given
+    the same `name=`. This must produce the exact same (correct, independent)
+    results as the differently-named version.
+    """
+    by_status_1995 = (
+        orders.WHERE(YEAR(order_date) == 1995)
+        .PARTITION(name="g", by=order_status)
+        .CALCULATE(v=SUM(orders.total_price))
+    )
+    by_status_1996 = (
+        orders.WHERE(YEAR(order_date) == 1996)
+        .PARTITION(name="g", by=order_status)
+        .CALCULATE(v=SUM(orders.total_price))
+    )
+    return TPCH.CALCULATE(
+        total_1995=SUM(by_status_1995.v),
+        total_1996=SUM(by_status_1996.v),
+    )
+
+
+def partition_filter_1995_only():
+    """
+    Variation of `partition_same_keys_different_filter`:
+    evaluates just the 1995-filtered partition on its own, so its result can
+    be checked against the matching column of the combined query.
+    """
+    by_status_1995 = (
+        orders.WHERE(YEAR(order_date) == 1995)
+        .PARTITION(name="g1995", by=order_status)
+        .CALCULATE(v=SUM(orders.total_price))
+    )
+    return TPCH.CALCULATE(total_1995=SUM(by_status_1995.v))
+
+
+def partition_filter_1996_only():
+    """
+    Same as partition_filter_1995_only but
+    evaluates just the 1996-filtered partition.
+    """
+    by_status_1996 = (
+        orders.WHERE(YEAR(order_date) == 1996)
+        .PARTITION(name="g1996", by=order_status)
+        .CALCULATE(v=SUM(orders.total_price))
+    )
+    return TPCH.CALCULATE(total_1996=SUM(by_status_1996.v))
+
+
+def partition_same_keys_same_filter():
+    """
+    Variation of `partition_same_keys_different_filter`: two
+    PARTITION calls with identical grouping keys AND identical WHERE
+    filters are genuinely equivalent, so the fix must not
+    prevent them from still being recognized as equal (collapsed into a
+    single subquery instead of being computed twice).
+    """
+    by_status_a = (
+        orders.WHERE(YEAR(order_date) == 1995)
+        .PARTITION(name="ga", by=order_status)
+        .CALCULATE(v=SUM(orders.total_price))
+    )
+    by_status_b = (
+        orders.WHERE(YEAR(order_date) == 1995)
+        .PARTITION(name="gb", by=order_status)
+        .CALCULATE(v=SUM(orders.total_price))
+    )
+    return TPCH.CALCULATE(
+        total_a=SUM(by_status_a.v),
+        total_b=SUM(by_status_b.v),
+    )
+
+
+def partition_same_keys_different_filter_distinct_aggs():
+    """
+    Variation of `partition_same_keys_different_filter` using different
+    aggregations at each level (AVG within each partition, then MIN/MAX
+    across partitions) instead of SUM at both levels, so the aggregations
+    themselves cannot mask a dedup bug.
+    """
+    by_status_1995 = (
+        orders.WHERE(YEAR(order_date) == 1995)
+        .PARTITION(name="g1995", by=order_status)
+        .CALCULATE(v=AVG(orders.total_price))
+    )
+    by_status_1996 = (
+        orders.WHERE(YEAR(order_date) == 1996)
+        .PARTITION(name="g1996", by=order_status)
+        .CALCULATE(v=AVG(orders.total_price))
+    )
+    return TPCH.CALCULATE(
+        min_1995=MIN(by_status_1995.v),
+        max_1995=MAX(by_status_1995.v),
+        min_1996=MIN(by_status_1996.v),
+        max_1996=MAX(by_status_1996.v),
+    )
+
+
+def partition_four_colors_same_keys():
+    """
+    Four identical PARTITION calls group parts by brand,
+    with filters on whether the name contains different color
+    (smoke, rose, turquoise, spring). Count the number of matching parts per
+    brand, then globally calculate the maximum number of such parts
+    """
+    smoke = (
+        parts.WHERE(CONTAINS(name, "smoke"))
+        .PARTITION(name="p", by=brand)
+        .CALCULATE(n=COUNT(parts))
+    )
+    rose = (
+        parts.WHERE(CONTAINS(name, "rose"))
+        .PARTITION(name="p", by=brand)
+        .CALCULATE(n=COUNT(parts))
+    )
+    turquoise = (
+        parts.WHERE(CONTAINS(name, "turquoise"))
+        .PARTITION(name="p", by=brand)
+        .CALCULATE(n=COUNT(parts))
+    )
+    spring = (
+        parts.WHERE(CONTAINS(name, "spring"))
+        .PARTITION(name="p", by=brand)
+        .CALCULATE(n=COUNT(parts))
+    )
+    return TPCH.CALCULATE(
+        max_smoke=MAX(smoke.n),
+        max_rose=MAX(rose.n),
+        max_turquoise=MAX(turquoise.n),
+        max_spring=MAX(spring.n),
+    )
+
+
+def partition_subset_filter():
+    """
+    Variation of `partition_same_keys_different_filter` where one
+    partition's filter is a strict subset of the other's (a conjunction
+    that includes the first filter as one of its conditions), rather than a
+    fully different filter, to check that the two are still correctly
+    distinguished.
+    """
+    by_status_1995 = (
+        orders.WHERE(YEAR(order_date) == 1995)
+        .PARTITION(name="g1995", by=order_status)
+        .CALCULATE(v=SUM(orders.total_price))
+    )
+    by_status_1995_urgent = (
+        orders.WHERE((YEAR(order_date) == 1995) & (order_priority == "1-URGENT"))
+        .PARTITION(name="g1995_urgent", by=order_status)
+        .CALCULATE(v=SUM(orders.total_price))
+    )
+    return TPCH.CALCULATE(
+        total_1995=SUM(by_status_1995.v),
+        total_1995_urgent=SUM(by_status_1995_urgent.v),
+    )
+
+
+def partition_same_filter_different_order():
+    """
+    Variation of `partition_same_keys_same_filter` where the two partitions
+    use filters that are semantically identical but written with the
+    equality operands in a different order (`YEAR(order_date) == 1995` vs
+    `1995 == YEAR(order_date)`), to check that these are still correctly
+    recognized as producing the same (correct) result.
+    """
+    by_status_a = (
+        orders.WHERE(YEAR(order_date) == 1995)
+        .PARTITION(name="ga", by=order_status)
+        .CALCULATE(v=SUM(orders.total_price))
+    )
+    by_status_b = (
+        orders.WHERE(1995 == YEAR(order_date))
+        .PARTITION(name="gb", by=order_status)
+        .CALCULATE(v=SUM(orders.total_price))
+    )
+    return TPCH.CALCULATE(
+        total_a=SUM(by_status_a.v),
+        total_b=SUM(by_status_b.v),
+    )
+
+
 def join_strings_too_few_values():
     """
     Test that calling JOIN_STRINGS with a delimiter and fewer than two
@@ -4024,6 +4228,71 @@ def partition_child_inherited_term():
     )
 
 
+def partition_filtered_nested_subcollection_count():
+    """
+    Test for fixing the problem with PARTITION on a filtered collection
+    dropping the filter when aggregating over a subcollection nested two
+    levels below the partitioned collection (e.g. `orders.lines`), used to
+    give a different, incorrect result than aggregating the partitioned
+    collection itself (`orders`).
+    """
+    return (
+        orders.CALCULATE(k="x")
+        .WHERE(total_price > 100000)
+        .PARTITION(name="g", by=k)
+        .CALCULATE(
+            k,
+            n_orders=COUNT(orders),
+            n_lines=COUNT(orders.lines),
+        )
+    )
+
+
+def nested_decorrelation_cumulative_thresholds():
+    """
+    Regression test for a stale reverse cardinality bug where nested
+    decorrelation (a correlated child of a correlated child) could drop the
+    outer grouping keys of an intermediate aggregation, since each level of
+    decorrelation must preserve the previous level's grouping guarantees.
+    """
+    order_info = orders.WHERE(key == 1).CALCULATE(
+        order_key=key,
+        order_value=SUM(lines.extended_price),
+    )
+    region_thresholds = regions.WHERE(key <= 2).CALCULATE(r=key)
+    region_totals = region_thresholds.CALCULATE(
+        r,
+        amount=SUM(CROSS(order_info).WHERE(order_key <= r).order_value),
+    )
+    thresholds = nations.WHERE(key <= 4).CALCULATE(k=key)
+    return thresholds.CALCULATE(
+        k,
+        total_value=SUM(CROSS(region_totals).WHERE(r <= k).amount),
+    ).ORDER_BY(k.ASC())
+
+
+def nested_decorrelation_multiple_aggregates():
+    """
+    Regression test for the same stale reverse cardinality bug as
+    `nested_decorrelation_cumulative_thresholds`, but for a correlated child
+    with multiple aggregates, one of which is nested two levels deep
+    (`orders.lines.part.lines`).
+    """
+    line_info = lines.CALCULATE(same_part_count=COUNT(part.lines))
+    order_info = orders.WHERE(key == 1).CALCULATE(
+        order_key=key,
+        order_value=SUM(lines.extended_price),
+        part_usage_score=SUM(line_info.same_part_count),
+    )
+    thresholds = nations.WHERE(key <= 4).CALCULATE(k=key)
+    matching_orders = CROSS(order_info).WHERE(order_key <= k)
+    return thresholds.CALCULATE(
+        k,
+        total_value=SUM(matching_orders.order_value),
+        part_usage_score=SUM(matching_orders.part_usage_score),
+    ).ORDER_BY(k.ASC())
+
+
 def chained_partition_transformed_key():
     """
     Test for fixing the problem with chaining a second PARTITION on top of a
@@ -4052,3 +4321,305 @@ def group_by_key_repeated_alias():
         key_again=nat_key,
         cnt=COUNT(customers),
     ).ORDER_BY(key.ASC())
+
+
+def tablescan_singular():
+    """
+    A table scan filtered down to a single row, sitting directly under
+    the root.
+    """
+    return regions.WHERE(key == 0)
+
+
+def tablescan_plural():
+    """
+    A table scan filtered down to a single row, but `CROSS`-ed onto a
+    plural collection, making it reverse-plural.
+    """
+    return nations.WHERE(key <= 1).CROSS(regions.WHERE(key == 0))
+
+
+def cross_table_scan_reverse_singular():
+    """
+    Test for `HybridTree.is_reverse_singular()` wrongly treating
+    a table scan as reverse-singular when it is really a cartesian product
+    nested below a `CROSS`, which let an aggregation be incorrectly pulled
+    above the join and merge separate groups together.
+    """
+    outer = nations.WHERE(key <= 1).CALCULATE(k=key)
+    return (
+        outer.CROSS(regions.WHERE(key == 0))
+        .CALCULATE(
+            k,
+            total=ROUND(
+                SUM(nations.CALCULATE(n_bal=SUM(customers.account_balance)).n_bal), 2
+            ),
+        )
+        .ORDER_BY(k.ASC())
+    )
+
+
+def window_kwargs_child_reuse():
+    """
+    Regression test ensuring child collections containing window expressions
+    that differ only in keyword arguments (`n`, `default`, `n_buckets`,
+    `frame`, `cumulative`) are preserved as separate calculations, while
+    identical keyword arguments in different insertion orders still reuse the
+    same child collection.
+    """
+    prev_1 = orders.WHERE(customer_key <= 2).CALCULATE(v=PREV(key, by=key.ASC(), n=1))
+    prev_2 = orders.WHERE(customer_key <= 2).CALCULATE(v=PREV(key, by=key.ASC(), n=2))
+    prev_default = orders.WHERE(customer_key <= 2).CALCULATE(
+        v=PREV(key, by=key.ASC(), n=1, default=100)
+    )
+    prev_default_reordered = orders.WHERE(customer_key <= 2).CALCULATE(
+        v=PREV(key, by=key.ASC(), default=100, n=1)
+    )
+    pct_2 = orders.WHERE(customer_key <= 2).CALCULATE(
+        v=PERCENTILE(by=key.ASC(), n_buckets=2)
+    )
+    pct_3 = orders.WHERE(customer_key <= 2).CALCULATE(
+        v=PERCENTILE(by=key.ASC(), n_buckets=3)
+    )
+    relsum_prev = orders.WHERE(customer_key <= 2).CALCULATE(
+        v=RELSUM(key, by=key.ASC(), frame=(-1, 0))
+    )
+    relsum_cum = orders.WHERE(customer_key <= 2).CALCULATE(
+        v=RELSUM(key, by=key.ASC(), cumulative=True)
+    )
+    return TPCH.CALCULATE(
+        total_prev1=SUM(prev_1.v),
+        total_prev2=SUM(prev_2.v),
+        total_default100=SUM(prev_default.v),
+        total_default100_reordered=SUM(prev_default_reordered.v),
+        max_pct2=MAX(pct_2.v),
+        max_pct3=MAX(pct_3.v),
+        total_relsum_prev=SUM(relsum_prev.v),
+        total_relsum_cum=SUM(relsum_cum.v),
+    )
+
+
+def duplicate_window_partition_keys():
+    """
+    Two partition keys that are aliases of the same column must produce a
+    single window `PARTITION BY` key.
+    """
+    order_info = orders.WHERE(customer_key <= 2).CALCULATE(
+        c1=customer_key, c2=customer_key, oid=key
+    )
+    groups = order_info.PARTITION(name="grp", by=(c1, c2))
+    return groups.orders.CALCULATE(
+        c1, c2, oid, prev_oid=PREV(oid, by=oid.ASC(), per="grp")
+    ).ORDER_BY(c1.ASC(), oid.ASC())
+
+
+def duplicate_window_order_keys():
+    """
+    A window sort key given twice must produce a single window `ORDER BY`
+    key.
+    """
+    return (
+        orders.WHERE(customer_key <= 2)
+        .CALCULATE(
+            oid=key,
+            c=customer_key,
+            prev_oid=PREV(key, by=(key.ASC(), key.ASC())),
+        )
+        .ORDER_BY(oid.ASC())
+    )
+
+
+def duplicate_window_and_final_keys():
+    """
+    Repeated window partition keys, window sort keys and final sort keys in
+    the same query.
+    """
+    order_info = orders.WHERE(customer_key <= 2).CALCULATE(
+        c1=customer_key, c2=customer_key, oid=key
+    )
+    groups = order_info.PARTITION(name="grp", by=(c1, c2))
+    return groups.orders.CALCULATE(
+        c1,
+        c2,
+        oid,
+        running=RELSUM(
+            total_price, by=(oid.ASC(), oid.ASC()), per="grp", cumulative=True
+        ),
+    ).ORDER_BY(c1.ASC(), c2.ASC(), oid.ASC())
+
+
+def duplicate_orderings_aliases():
+    """
+    Final sort keys that are aliases of the same column must produce a single
+    `ORDER BY` key.
+    """
+    return (
+        orders.WHERE(customer_key <= 2)
+        .CALCULATE(oid=key, c1=customer_key, c2=customer_key)
+        .ORDER_BY(c1.ASC(), c2.ASC(), oid.ASC())
+    )
+
+
+def duplicate_orderings_join_keys():
+    """
+    Final sort keys that only become the same column after join key
+    substitution must produce a single `ORDER BY` key.
+    """
+    return (
+        orders.WHERE(customer_key <= 2)
+        .CALCULATE(oid=key, c1=customer_key, c2=customer.key)
+        .ORDER_BY(c1.ASC(), c2.ASC(), oid.ASC())
+    )
+
+
+def duplicate_top_k_orderings():
+    """
+    A `TOP_K` sort key given twice must produce a single `ORDER BY` key.
+    """
+    return orders.CALCULATE(oid=key, amount=total_price).TOP_K(
+        5, by=(amount.DESC(), amount.DESC(), oid.ASC())
+    )
+
+
+def duplicate_orderings_mixed_direction():
+    """
+    A later sort key on an expression that is already sorted on is redundant,
+    whatever its direction or NULL placement, both in window and final
+    orderings.
+    """
+    return (
+        orders.WHERE(customer_key <= 2)
+        .CALCULATE(
+            oid=key,
+            amount=total_price,
+            r=RANKING(
+                by=(
+                    total_price.DESC(),
+                    total_price.ASC(),
+                    total_price.DESC(na_pos="last"),
+                    key.ASC(),
+                )
+            ),
+        )
+        .TOP_K(
+            5,
+            by=(
+                amount.DESC(),
+                amount.ASC(),
+                amount.DESC(na_pos="last"),
+                oid.ASC(),
+            ),
+        )
+    )
+
+
+def duplicate_window_partition_join_keys():
+    """
+    Window partition keys that only become the same column after join key
+    substitution must produce a single `PARTITION BY` key.
+    """
+    order_info = orders.WHERE(customer_key <= 2).CALCULATE(
+        c1=customer_key, c2=customer.key, oid=key
+    )
+    groups = order_info.PARTITION(name="grp", by=(c1, c2))
+    return groups.orders.CALCULATE(
+        c1, oid, prev_oid=PREV(oid, by=oid.ASC(), per="grp")
+    ).ORDER_BY(c1.ASC(), oid.ASC())
+
+
+def duplicate_window_keys_in_filter():
+    """
+    Repeated sort keys in a window function used inside a filter.
+    """
+    return (
+        orders.WHERE(
+            RANKING(by=(total_price.DESC(), total_price.DESC(), key.ASC())) <= 3
+        )
+        .CALCULATE(key, total_price)
+        .ORDER_BY(total_price.DESC(), total_price.DESC())
+    )
+
+
+def duplicate_window_keys_best():
+    """
+    Repeated sort keys in `BEST`, which is translated to a window function.
+    """
+    return (
+        customers.WHERE(key <= 3)
+        .CALCULATE(
+            key,
+            best_order=orders.BEST(
+                by=(total_price.DESC(), total_price.DESC(), key.ASC()),
+                per="customers",
+            ).key,
+        )
+        .ORDER_BY(key.ASC())
+    )
+
+
+def duplicate_window_partition_multi_level():
+    """
+    Partition keys taken from two levels of the hierarchy that refer to the
+    same column must produce a single `PARTITION BY` key.
+    """
+    groups = (
+        nations.CALCULATE(nk=key)
+        .customers.WHERE(account_balance > 9999)
+        .CALCULATE(nk2=nation_key)
+        .PARTITION(name="grp", by=(nk, nk2))
+    )
+    return groups.customers.CALCULATE(
+        key, nk, rk=RANKING(by=(account_balance.DESC(), key.ASC()), per="grp")
+    ).ORDER_BY(key.ASC())
+
+
+def duplicate_top_k_then_order_by():
+    """
+    Repeated sort keys in a `TOP_K` that stays below a different
+    `ORDER_BY`, which also has repeated sort keys.
+    """
+    return (
+        orders.WHERE(customer_key <= 2)
+        .CALCULATE(oid=key, c1=customer_key, c2=customer_key)
+        .TOP_K(5, by=(c1.ASC(), c2.ASC(), oid.ASC()))
+        .ORDER_BY(oid.DESC(), oid.DESC())
+    )
+
+
+def duplicate_top_k_merged_into_root():
+    """
+    A `TOP_K` with a repeated sort key followed by an `ORDER_BY` with the same
+    keys without the repetition. Once the repetition is removed, the limit is
+    merged into the final `ORDER BY` instead of staying in a subquery.
+    """
+    return (
+        orders.WHERE(customer_key <= 2)
+        .CALCULATE(oid=key, c1=customer_key, c2=customer_key)
+        .TOP_K(5, by=(c1.ASC(), c2.ASC(), oid.ASC()))
+        .ORDER_BY(c1.ASC(), oid.ASC())
+    )
+
+
+def cross_table_scan_child_aggregation():
+    """
+    Tests that aggregating a child collection after a CROSS between two
+    plural table scans preserves the left-side grouping context and does
+    not multiply the aggregated values.
+    """
+    moments = orders.WHERE(ISIN(key, (1, 2, 3))).CALCULATE(moment_id=key)
+    people = customers.WHERE(key <= 2)
+    return (
+        moments.CROSS(people)
+        .CALCULATE(
+            moment_id,
+            customer_id=key,
+            total_ever=SUM(orders.total_price),
+        )
+        .ORDER_BY(moment_id.ASC(), customer_id.ASC())
+    )
+
+
+def partition_equality_name():
+    qa = orders.PARTITION(name="a", by=order_priority)
+    qb = orders.PARTITION(name="b", by=order_priority)
+    return TPCH.CALCULATE(n_a=COUNT(qa), n_b=COUNT(qb))

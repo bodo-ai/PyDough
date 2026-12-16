@@ -99,6 +99,8 @@ from tests.test_pydough_functions.simple_pydough_functions import (
     bad_child_reuse_5,
     chained_partition_transformed_key,
     cross_similar_partitions,
+    cross_table_scan_child_aggregation,
+    cross_table_scan_reverse_singular,
     customer_largest_order_deltas,
     customer_most_recent_orders,
     datetime_current,
@@ -107,6 +109,19 @@ from tests.test_pydough_functions.simple_pydough_functions import (
     double_cross,
     double_partition,
     dumb_aggregation,
+    duplicate_orderings_aliases,
+    duplicate_orderings_join_keys,
+    duplicate_orderings_mixed_direction,
+    duplicate_top_k_merged_into_root,
+    duplicate_top_k_orderings,
+    duplicate_top_k_then_order_by,
+    duplicate_window_and_final_keys,
+    duplicate_window_keys_best,
+    duplicate_window_keys_in_filter,
+    duplicate_window_order_keys,
+    duplicate_window_partition_join_keys,
+    duplicate_window_partition_keys,
+    duplicate_window_partition_multi_level,
     extract_colors,
     first_order_in_year,
     first_order_per_customer,
@@ -125,6 +140,8 @@ from tests.test_pydough_functions.simple_pydough_functions import (
     nation_acctbal_breakdown,
     nation_best_order,
     nation_window_aggs,
+    nested_decorrelation_cumulative_thresholds,
+    nested_decorrelation_multiple_aggregates,
     odate_and_rdate_avggap,
     order_info_per_priority,
     order_quarter_test,
@@ -134,8 +151,18 @@ from tests.test_pydough_functions.simple_pydough_functions import (
     partition_by_child_reference,
     partition_by_literal,
     partition_child_inherited_term,
+    partition_filter_1995_only,
+    partition_filter_1996_only,
+    partition_filtered_nested_subcollection_count,
+    partition_four_colors_same_keys,
     partition_key_name_collision,
+    partition_same_filter_different_order,
+    partition_same_keys_different_filter,
+    partition_same_keys_different_filter_distinct_aggs,
+    partition_same_keys_different_filter_shared_name,
+    partition_same_keys_same_filter,
     partition_self_reference,
+    partition_subset_filter,
     parts_quantity_increase_95_96,
     percentile_customers_per_region,
     percentile_nations,
@@ -207,10 +234,12 @@ from tests.test_pydough_functions.simple_pydough_functions import (
     window_filter_order_8,
     window_filter_order_9,
     window_filter_order_10,
+    window_kwargs_child_reuse,
     year_month_nation_orders,
     yoy_change_in_num_orders,
 )
 from tests.test_pydough_functions.user_collections import (
+    cross_generated_collection_reverse_singular,
     dataframe_collection_bad_1,
     dataframe_collection_bad_2,
     dataframe_collection_bad_3,
@@ -257,12 +286,20 @@ from tests.test_pydough_functions.user_collections import (
     simple_range_4,
     simple_range_5,
     simple_range_9,
+    user_collection_distinct_name_dataframes,
+    user_collection_distinct_range_schemas,
+    user_collection_distinct_ranges_count,
+    user_collection_distinct_ranges_sum,
+    user_collection_same_name_dataframes,
+    user_collection_same_name_ranges,
     user_range_collection_1,
     user_range_collection_2,
     user_range_collection_3,
     user_range_collection_4,
     user_range_collection_5,
     user_range_collection_6,
+    user_range_collection_7,
+    user_range_collection_8,
 )
 
 from .conftest import tpch_custom_test_data_dialect_replacements
@@ -274,6 +311,10 @@ from .testing_utilities import (
     harmonize_types,
     run_e2e_error_test,
 )
+
+SQLITE_ONLY_SKIPPED_DIALECTS: set[str] = {
+    dialect.name for dialect in DatabaseDialect if dialect != DatabaseDialect.SQLITE
+}
 
 
 @pytest.fixture(
@@ -3955,6 +3996,126 @@ from .testing_utilities import (
         ),
         pytest.param(
             PyDoughPandasTest(
+                partition_same_keys_different_filter,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "total_1995": [34546133183.6],
+                        "total_1996": [34609364760.86],
+                    }
+                ),
+                "partition_same_keys_different_filter",
+            ),
+            id="partition_same_keys_different_filter",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                partition_same_keys_different_filter_shared_name,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "total_1995": [34546133183.6],
+                        "total_1996": [34609364760.86],
+                    }
+                ),
+                "partition_same_keys_different_filter_shared_name",
+            ),
+            id="partition_same_keys_different_filter_shared_name",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                partition_filter_1995_only,
+                "TPCH",
+                lambda: pd.DataFrame({"total_1995": [34546133183.6]}),
+                "partition_filter_1995_only",
+            ),
+            id="partition_filter_1995_only",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                partition_filter_1996_only,
+                "TPCH",
+                lambda: pd.DataFrame({"total_1996": [34609364760.86]}),
+                "partition_filter_1996_only",
+            ),
+            id="partition_filter_1996_only",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                partition_same_keys_same_filter,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "total_a": [34546133183.6],
+                        "total_b": [34546133183.6],
+                    }
+                ),
+                "partition_same_keys_same_filter",
+            ),
+            id="partition_same_keys_same_filter",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                partition_same_keys_different_filter_distinct_aggs,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "min_1995": [137576.669632295],
+                        "max_1995": [184446.394754171],
+                        "min_1996": [151379.828894614],
+                        "max_1996": [151379.828894614],
+                    }
+                ),
+                "partition_same_keys_different_filter_distinct_aggs",
+            ),
+            id="partition_same_keys_different_filter_distinct_aggs",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                partition_four_colors_same_keys,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "max_smoke": [466],
+                        "max_rose": [471],
+                        "max_turquoise": [478],
+                        "max_spring": [469],
+                    }
+                ),
+                "partition_four_colors_same_keys",
+            ),
+            id="partition_four_colors_same_keys",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                partition_subset_filter,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "total_1995": [34546133183.6],
+                        "total_1995_urgent": [6858584755.04],
+                    }
+                ),
+                "partition_subset_filter",
+            ),
+            id="partition_subset_filter",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                partition_same_filter_different_order,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "total_a": [34546133183.6],
+                        "total_b": [34546133183.6],
+                    }
+                ),
+                "partition_same_filter_different_order",
+            ),
+            id="partition_same_filter_different_order",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
                 "result = TPCH.CALCULATE(n=COUNT(customers.WHERE(HAS(orders.WHERE(order_priority == '1-URGENT')) == 1)))",
                 "TPCH",
                 lambda: pd.DataFrame({"n": [92333]}),
@@ -4300,6 +4461,93 @@ from .testing_utilities import (
                 "quantile_function_test_4",
             ),
             id="quantile_function_test_4",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "orders_1995 = orders.WHERE(YEAR(order_date) == 1995)\n"
+                "orders_1996 = orders.WHERE(YEAR(order_date) == 1996)\n"
+                "\n"
+                "calc_1995 = customers.CALCULATE(\n"
+                "    v=SUM(orders_1995.total_price)\n"
+                ")\n"
+                "calc_1996 = customers.CALCULATE(\n"
+                "    v=SUM(orders_1996.total_price)\n"
+                ")\n"
+                "\n"
+                "result = TPCH.CALCULATE(\n"
+                "    total_1995=SUM(calc_1995.v),\n"
+                "    total_1996=SUM(calc_1996.v),\n"
+                ")\n",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "total_1995": [34546133183.599998],
+                        "total_1996": [34609364760.86],
+                    }
+                ),
+                "child_ref_equality_calculate",
+            ),
+            id="child_ref_equality_calculate",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "orders_1995 = orders.WHERE(YEAR(order_date) == 1995)\n"
+                "orders_1996 = orders.WHERE(YEAR(order_date) == 1996)\n"
+                "\n"
+                "customers_1995 = customers.WHERE(\n"
+                "    SUM(orders_1995.total_price) > 100000\n"
+                ")\n"
+                "customers_1996 = customers.WHERE(\n"
+                "    SUM(orders_1996.total_price) > 100000\n"
+                ")\n"
+                "result = TPCH.CALCULATE(\n"
+                "    count_1995=COUNT(customers_1995),\n"
+                "    count_1996=COUNT(customers_1996),\n"
+                ")\n",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "count_1995": [77597.0],
+                        "count_1996": [77765.0],
+                    }
+                ),
+                "child_ref_equality_where",
+            ),
+            id="child_ref_equality_where",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "orders_1995 = orders.WHERE(YEAR(order_date) == 1995)\n"
+                "orders_1996 = orders.WHERE(YEAR(order_date) == 1996)\n"
+                "\n"
+                "top_1995 = customers.TOP_K(\n"
+                "    1,\n"
+                "    by=(\n"
+                "        SUM(orders_1995.total_price).DESC(),\n"
+                "        key.ASC(),\n"
+                "    )\n"
+                ")\n"
+                "top_1996 = customers.TOP_K(\n"
+                "    1,\n"
+                "    by=(\n"
+                "        SUM(orders_1996.total_price).DESC(),\n"
+                "        key.ASC(),\n"
+                "    )\n"
+                ")\n"
+                "result = TPCH.CALCULATE(\n"
+                "    customer_1995=MAX(top_1995.key),\n"
+                "    customer_1996=MAX(top_1996.key),\n"
+                ")\n",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "customer_1995": [92734.0],
+                        "customer_1996": [43645.0],
+                    }
+                ),
+                "child_ref_equality_top_k",
+            ),
+            id="child_ref_equality_top_k",
         ),
         pytest.param(
             PyDoughPandasTest(
@@ -5905,6 +6153,77 @@ from .testing_utilities import (
         ),
         pytest.param(
             PyDoughPandasTest(
+                user_range_collection_7,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "year": [
+                            1992,
+                            1993,
+                            1994,
+                            1995,
+                            1996,
+                            1997,
+                            1998,
+                        ],
+                        "n_orders": [
+                            203737.13,
+                            203737.13,
+                            203737.13,
+                            203737.13,
+                            498914.98,
+                            594563.26,
+                            594563.26,
+                        ],
+                    }
+                ),
+                "user_range_collection_7",
+            ),
+            id="user_range_collection_7",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "numbers = pydough.range_collection(\n"
+                '    "numbers",\n'
+                '    "x",\n'
+                "    9007199254740992,\n"
+                "    9007199254740994,\n"
+                ")\n"
+                "\n"
+                "integer_values = numbers.CALCULATE(\n"
+                "    v=x + 1 == 9007199254740994\n"
+                ")\n"
+                "\n"
+                "floating_values = numbers.CALCULATE(\n"
+                "    v=x + 1.0 == 9007199254740994\n"
+                ")\n"
+                "\n"
+                "result = TPCH.CALCULATE(\n"
+                "    integer_count=COUNT(integer_values.WHERE(v)),\n"
+                "    floating_count=COUNT(floating_values.WHERE(v)),\n"
+                ")\n",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "integer_count": [1],
+                        "floating_count": [0],
+                    }
+                ),
+                "range_literal_calc_children",
+            ),
+            id="range_literal_calc_children",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                user_range_collection_8,
+                "TPCH",
+                lambda: pd.DataFrame({"rk": [0, 1, 2, 3, 4]}),
+                "user_range_collection_8",
+            ),
+            id="user_range_collection_8",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
                 simple_dataframe_collection_1,
                 "TPCH",
                 lambda: pd.DataFrame(
@@ -6611,6 +6930,62 @@ from .testing_utilities import (
             ),
             id="dataframe_collection_correlation",
         ),
+        # Tests for distinct user-generated collections sharing an ancestor
+        # context must not be incorrectly treated as equal/reused.
+        pytest.param(
+            PyDoughPandasTest(
+                user_collection_distinct_ranges_count,
+                "TPCH",
+                lambda: pd.DataFrame({"count_first": [3], "count_second": [4]}),
+                "user_collection_distinct_ranges_count",
+            ),
+            id="user_collection_distinct_ranges_count",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                user_collection_distinct_ranges_sum,
+                "TPCH",
+                lambda: pd.DataFrame({"sum_first": [6], "sum_second": [46]}),
+                "user_collection_distinct_ranges_sum",
+            ),
+            id="user_collection_distinct_ranges_sum",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                user_collection_same_name_ranges,
+                "TPCH",
+                lambda: pd.DataFrame({"sum_first": [6], "sum_second": [46]}),
+                "user_collection_same_name_ranges",
+            ),
+            id="user_collection_same_name_ranges",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                user_collection_distinct_range_schemas,
+                "TPCH",
+                lambda: pd.DataFrame({"sum_first": [6], "sum_second": [46]}),
+                "user_collection_distinct_range_schemas",
+            ),
+            id="user_collection_distinct_range_schemas",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                user_collection_same_name_dataframes,
+                "TPCH",
+                lambda: pd.DataFrame({"sum_first": [6], "sum_second": [60]}),
+                "user_collection_same_name_dataframes",
+            ),
+            id="user_collection_same_name_dataframes",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                user_collection_distinct_name_dataframes,
+                "TPCH",
+                lambda: pd.DataFrame({"sum_first": [6], "sum_second": [60]}),
+                "user_collection_distinct_name_dataframes",
+            ),
+            id="user_collection_distinct_name_dataframes",
+        ),
         # base case (should rewrite)
         pytest.param(
             PyDoughPandasTest(
@@ -6784,6 +7159,91 @@ from .testing_utilities import (
                 order_sensitive=True,
             ),
             id="partition_name_above_below",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "result = (\n"
+                "   customers\n"
+                "   .CALCULATE(\n"
+                "      n_nationkey=JOIN_STRINGS(' - ', nation.name, nation.region.name),\n"
+                "      region_name=nation.region.name,\n"
+                "   )\n"
+                "   .PARTITION(name='groups', by=(n_nationkey, region_name))\n"
+                "   .CALCULATE(\n"
+                "      n_nationkey,\n"
+                "      region_name,\n"
+                "      avg_balance=ROUND(AVG(customers.account_balance), 2),\n"
+                "   )\n"
+                "   .TOP_K(5, by=n_nationkey.ASC())\n"
+                ")",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "n_nationkey": [
+                            "ALGERIA - AFRICA",
+                            "ARGENTINA - AMERICA",
+                            "BRAZIL - AMERICA",
+                            "CANADA - AMERICA",
+                            "CHINA - ASIA",
+                        ],
+                        "region_name": [
+                            "AFRICA",
+                            "AMERICA",
+                            "AMERICA",
+                            "AMERICA",
+                            "ASIA",
+                        ],
+                        "avg_balance": [
+                            4442.70,
+                            4485.00,
+                            4471.02,
+                            4489.26,
+                            4438.95,
+                        ],
+                    }
+                ),
+                "project_join_transpose_name_collision_1",
+                order_sensitive=True,
+            ),
+            id="project_join_transpose_name_collision_1",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "result = (\n"
+                "   customers\n"
+                "   .CALCULATE(\n"
+                "      n_nationkey=JOIN_STRINGS(' - ', nation.name, nation.region.name),\n"
+                "   )\n"
+                "   .PARTITION(name='groups', by=n_nationkey)\n"
+                "   .CALCULATE(\n"
+                "      n_nationkey,\n"
+                "      avg_balance=ROUND(AVG(customers.account_balance), 2),\n"
+                "   )\n"
+                "   .TOP_K(5, by=n_nationkey.ASC())\n"
+                ")",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "n_nationkey": [
+                            "ALGERIA - AFRICA",
+                            "ARGENTINA - AMERICA",
+                            "BRAZIL - AMERICA",
+                            "CANADA - AMERICA",
+                            "CHINA - ASIA",
+                        ],
+                        "avg_balance": [
+                            4442.70,
+                            4485.00,
+                            4471.02,
+                            4489.26,
+                            4438.95,
+                        ],
+                    }
+                ),
+                "project_join_transpose_name_collision_2",
+                order_sensitive=True,
+            ),
+            id="project_join_transpose_name_collision_2",
         ),
         pytest.param(
             PyDoughPandasTest(
@@ -6965,6 +7425,21 @@ from .testing_utilities import (
         ),
         pytest.param(
             PyDoughPandasTest(
+                partition_filtered_nested_subcollection_count,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "k": ["x"],
+                        "n_orders": [999334],
+                        "n_lines": [5040415],
+                    }
+                ),
+                "partition_filtered_nested_subcollection_count",
+            ),
+            id="partition_filtered_nested_subcollection_count",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
                 chained_partition_transformed_key,
                 "TPCH",
                 lambda: pd.DataFrame(
@@ -7043,6 +7518,975 @@ from .testing_utilities import (
             ),
             id="group_by_key_repeated_alias",
         ),
+        pytest.param(
+            PyDoughPandasTest(
+                cross_table_scan_reverse_singular,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "k": [0, 1],
+                        "total": [133967761.21, 133967761.21],
+                    }
+                ),
+                "cross_table_scan_reverse_singular",
+            ),
+            id="cross_table_scan_reverse_singular",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                cross_table_scan_child_aggregation,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "moment_id": [1, 1, 2, 2, 3, 3],
+                        "customer_id": [1, 2, 1, 2, 1, 2],
+                        "total_ever": [
+                            587762.91,
+                            1028273.4299999999,
+                            587762.91,
+                            1028273.4299999999,
+                            587762.91,
+                            1028273.4299999999,
+                        ],
+                    }
+                ),
+                "cross_table_scan_child_aggregation",
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
+            ),
+            id="cross_table_scan_child_aggregation",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                cross_generated_collection_reverse_singular,
+                "TPCH",
+                lambda: pd.DataFrame({"k": [0, 1], "x": [0, 0]}),
+                "cross_generated_collection_reverse_singular",
+            ),
+            id="cross_generated_collection_reverse_singular",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                window_kwargs_child_reuse,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "total_prev1": [27446089],
+                        "total_prev2": [22637897],
+                        "total_default100": [27446189],
+                        "total_default100_reordered": [27446189],
+                        "max_pct2": [2],
+                        "max_pct3": [3],
+                        "total_relsum_prev": [60025687],
+                        "total_relsum_cum": [148331483],
+                    }
+                ),
+                "window_kwargs_child_reuse",
+            ),
+            id="window_kwargs_child_reuse",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                nested_decorrelation_cumulative_thresholds,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "k": [0, 1, 2, 3, 4],
+                        "total_value": [
+                            0.0,
+                            181861.27,
+                            363722.54,
+                            363722.54,
+                            363722.54,
+                        ],
+                    }
+                ),
+                "nested_decorrelation_cumulative_thresholds",
+            ),
+            id="nested_decorrelation_cumulative_thresholds",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                nested_decorrelation_multiple_aggregates,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "k": [0, 1, 2, 3, 4],
+                        "total_value": [
+                            0.0,
+                            181861.27,
+                            181861.27,
+                            181861.27,
+                            181861.27,
+                        ],
+                        "part_usage_score": [0, 194, 194, 194, 194],
+                    }
+                ),
+                "nested_decorrelation_multiple_aggregates",
+            ),
+            id="nested_decorrelation_multiple_aggregates",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "result = order_priorities",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "name": [
+                            "1-URGENT",
+                            "2-HIGH",
+                            "3-MEDIUM",
+                            "4-NOT SPECIFIED",
+                            "5-LOW",
+                        ],
+                        "value": [1, 2, 3, 4, 5],
+                    }
+                ),
+                "sql_macro_01",
+            ),
+            id="sql_macro_01",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "result = order_priorities.TOP_K(3, by=value.ASC()).CALCULATE(name, n_orders=COUNT(orders))",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "name": ["1-URGENT", "2-HIGH", "3-MEDIUM"],
+                        "n_orders": [300343, 300091, 298723],
+                    }
+                ),
+                "sql_macro_02",
+                order_sensitive=True,
+            ),
+            id="sql_macro_02",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "result = TPCH.CALCULATE(n=COUNT(colors))",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "n": [92],
+                    }
+                ),
+                "sql_macro_03",
+            ),
+            id="sql_macro_03",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "result = colors.CALCULATE(color, n=COUNT(parts)).TOP_K(3, by=(n.DESC(), color.ASC()))",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {"color": ["tomato", "cyan", "tan"], "n": [11150, 11082, 11075]}
+                ),
+                "sql_macro_04",
+                order_sensitive=True,
+            ),
+            id="sql_macro_04",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "result = parts.TOP_K(3, by=key.ASC()).CALCULATE(name, a=MIN(colors.color), b=MAX(colors.color))",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "name": [
+                            "goldenrod lavender spring chocolate lace",
+                            "blush thistle blue yellow saddle",
+                            "spring green yellow purple cornsilk",
+                        ],
+                        "a": ["chocolate", "blue", "cornsilk"],
+                        "b": ["spring", "yellow", "yellow"],
+                    }
+                ),
+                "sql_macro_05",
+                order_sensitive=True,
+            ),
+            id="sql_macro_05",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "result = months.TOP_K(5, by=month.ASC()).CALCULATE(month, orders=COUNT(orders_made_in_month), lines_shipped=COUNT(lines_shipped_in_month), lines_committed=COUNT(lines_committed_in_month), lines_received=COUNT(lines_received_in_month))",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "months": list(
+                            pd.date_range("1-1-1992", "5-1-1992", freq="MS")
+                        ),
+                        "orders": [
+                            19330,
+                            18058,
+                            19353,
+                            18600,
+                            19197,
+                        ],
+                        "lines_shipped": [
+                            9524,
+                            26740,
+                            48238,
+                            65233,
+                            76368,
+                        ],
+                        "lines_committed": [
+                            38,
+                            19111,
+                            58025,
+                            75054,
+                            76781,
+                        ],
+                        "lines_received": [
+                            3018,
+                            17633,
+                            37986,
+                            56013,
+                            73290,
+                        ],
+                    }
+                ),
+                "sql_macro_06",
+                order_sensitive=True,
+            ),
+            id="sql_macro_06",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "result = colors.TOP_K(5, by=color.ASC())",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "colors": ["almond", "antique", "aquamarine", "azure", "beige"],
+                    }
+                ),
+                "sql_macro_07",
+                order_sensitive=True,
+            ),
+            id="sql_macro_07",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "result = colors.TOP_K(5, by=color.ASC()).CALCULATE(color, n_parts=COUNT(parts))",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "colors": ["almond", "antique", "aquamarine", "azure", "beige"],
+                        "n_parts": [10970, 10869, 10727, 10880, 10876],
+                    }
+                ),
+                "sql_macro_08",
+                order_sensitive=True,
+            ),
+            id="sql_macro_08",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "result = ("
+                " colors"
+                " .CALCULATE(color)"
+                " .TOP_K(5, by=color.ASC())"
+                " .parts"
+                " .BEST(by=(retail_price.DESC(), key.ASC()), per='colors')"
+                " .CALCULATE(color, key, retail_price)"
+                " .ORDER_BY(color.ASC())"
+                ")",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "colors": ["almond", "antique", "aquamarine", "azure", "beige"],
+                        "key": [198999, 198999, 196999, 198999, 191998],
+                        "retail_price": [2097.99, 2097.99, 2095.99, 2097.99, 2089.99],
+                    }
+                ),
+                "sql_macro_09",
+                order_sensitive=True,
+            ),
+            id="sql_macro_09",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "chosen_orders = orders.WHERE(PERCENTILE(by=(total_price.ASC(), key.ASC()), n_buckets=10) == 1)\n"
+                "result = order_priorities.CALCULATE(prio=name, n_chosen=COUNT(chosen_orders))",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "prio": [
+                            "1-URGENT",
+                            "2-HIGH",
+                            "3-MEDIUM",
+                            "4-NOT SPECIFIED",
+                            "5-LOW",
+                        ],
+                        "n_chosen": [30037, 29768, 29971, 30172, 30052],
+                    }
+                ),
+                "sql_macro_10",
+            ),
+            id="sql_macro_10",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "result = ("
+                " order_priorities"
+                " .CALCULATE(total_val=SUM(orders.total_price))"
+                " .CALCULATE(prio=value, cum_val=RELSUM(total_val, by=name.DESC(), cumulative=True))"
+                ")",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "prio": [1, 2, 3, 4, 5],
+                        "cum_val": [
+                            226829306447.46,
+                            181410577010.38,
+                            135930800767.35,
+                            90777192678.89,
+                            45501158695.79,
+                        ],
+                    }
+                ),
+                "sql_macro_11",
+            ),
+            id="sql_macro_11",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "result = ("
+                " colors"
+                " .CALCULATE(color)"
+                " .EXPLODE(color, 'letters', value_name='letter', index_name='idx', version='string', delimiter='')"
+                " .PARTITION(name='letter_groups', by=letter)"
+                " .CALCULATE(letter, n_occur=COUNT(letters), n_colors=NDISTINCT(letters.color))"
+                ")",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "letters": list("abcdefghijklmnopqrstuvwyz"),
+                        "n_occur": [
+                            46,
+                            12,
+                            18,
+                            24,
+                            58,
+                            9,
+                            12,
+                            18,
+                            34,
+                            1,
+                            9,
+                            37,
+                            19,
+                            37,
+                            43,
+                            13,
+                            4,
+                            38,
+                            27,
+                            24,
+                            16,
+                            6,
+                            10,
+                            13,
+                            1,
+                        ],
+                        "n_colors": [
+                            40,
+                            12,
+                            16,
+                            21,
+                            50,
+                            7,
+                            12,
+                            18,
+                            31,
+                            1,
+                            8,
+                            33,
+                            18,
+                            34,
+                            36,
+                            11,
+                            4,
+                            35,
+                            26,
+                            22,
+                            15,
+                            6,
+                            10,
+                            13,
+                            1,
+                        ],
+                    }
+                ),
+                "sql_macro_12",
+                skipped_dialects={"ANSI", "SQLITE", "MYSQL", "ORACLE"},
+            ),
+            id="sql_macro_12",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "chosen_combinations = ("
+                " order_priorities.CALCULATE(priority=name)"
+                " .CROSS(colors.CALCULATE(color))"
+                " .WHERE(HASNOT(parts.WHERE(size < 3).lines.WHERE((ship_date < DATETIME('1992-02-01')) & (ship_mode == 'RAIL')).order.WHERE((clerk < 'Clerk#000000100') & (order_date < DATETIME('1992-02-01')) & (order_priority == priority))))"
+                ")\n"
+                "result = TPCH.CALCULATE(n=COUNT(chosen_combinations))",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "n": [445],
+                    }
+                ),
+                "sql_macro_13",
+            ),
+            id="sql_macro_13",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "result = ("
+                " months.TOP_K(24, by=month.ASC())"
+                " .PARTITION(name='years', by=year)"
+                " .months"
+                " .CALCULATE(n_orders=COUNT(orders_made_in_month))"
+                " .CALCULATE(year, month_of_year, csum=RELSUM(n_orders, per='years', by=month_of_year.ASC(), cumulative=True), delta=n_orders-PREV(n_orders, per='years', by=month_of_year.ASC()))"
+                " .ORDER_BY(year, month_of_year)"
+                ")",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "year": [1992] * 12 + [1993] * 12,
+                        "month_of_year": list(range(1, 13)) * 2,
+                        "csum": [
+                            19330,
+                            37388,
+                            56741,
+                            75341,
+                            94538,
+                            113178,
+                            132439,
+                            151498,
+                            169955,
+                            189227,
+                            207650,
+                            227089,
+                            19318,
+                            36669,
+                            55924,
+                            74584,
+                            93603,
+                            112358,
+                            131677,
+                            150883,
+                            169576,
+                            188815,
+                            207475,
+                            226645,
+                        ],
+                        "delta": [
+                            None,
+                            -1272,
+                            1295,
+                            -753,
+                            597,
+                            -557,
+                            621,
+                            -202,
+                            -602,
+                            815,
+                            -849,
+                            1016,
+                            None,
+                            -1967,
+                            1904,
+                            -595,
+                            359,
+                            -264,
+                            564,
+                            -113,
+                            -513,
+                            546,
+                            -579,
+                            510,
+                        ],
+                    }
+                ),
+                "sql_macro_14",
+                order_sensitive=True,
+            ),
+            id="sql_macro_14",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "result = (\n"
+                "   customers.CALCULATE(\n"
+                "      n_nationkey=JOIN_STRINGS(' - ', nation.name, nation.region.name),\n"
+                "   )\n"
+                "   .PARTITION(name='groups', by=n_nationkey)\n"
+                "   .CALCULATE(n_nationkey, n_customers=COUNT(customers))\n"
+                "   .TOP_K(5, by=n_nationkey.ASC())\n"
+                ")",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "n_nationkey": [
+                            "ALGERIA - AFRICA",
+                            "ARGENTINA - AMERICA",
+                            "BRAZIL - AMERICA",
+                            "CANADA - AMERICA",
+                            "CHINA - ASIA",
+                        ],
+                        "n_customers": [5925, 5975, 5999, 6020, 6024],
+                    }
+                ),
+                "agg_join_transpose_key_collision_1",
+                order_sensitive=True,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
+            ),
+            id="agg_join_transpose_key_collision_1",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "result = (\n"
+                "   lines.CALCULATE(\n"
+                "      o_orderkey=JOIN_STRINGS('-', order.order_priority, order.order_status),\n"
+                "   )\n"
+                "   .PARTITION(name='groups', by=o_orderkey)\n"
+                "   .CALCULATE(o_orderkey, n=COUNT(lines), q=SUM(lines.quantity))\n"
+                "   .TOP_K(5, by=o_orderkey.ASC())\n"
+                ")",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "o_orderkey": [
+                            "1-URGENT-F",
+                            "1-URGENT-O",
+                            "1-URGENT-P",
+                            "2-HIGH-F",
+                            "2-HIGH-O",
+                        ],
+                        "n": [581258, 583070, 37253, 581949, 582675],
+                        "q": [14841668, 14867390, 947555, 14848782, 14876006],
+                    }
+                ),
+                "agg_join_transpose_key_collision_2",
+                order_sensitive=True,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
+            ),
+            id="agg_join_transpose_key_collision_2",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                duplicate_window_partition_keys,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "c1": [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2],
+                        "c2": [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2],
+                        "oid": [
+                            454791,
+                            579908,
+                            3868359,
+                            4273923,
+                            4808192,
+                            5133509,
+                            430243,
+                            1071617,
+                            1374019,
+                            1763205,
+                            1842406,
+                            2992930,
+                            3986496,
+                        ],
+                        "prev_oid": [
+                            None,
+                            454791,
+                            579908,
+                            3868359,
+                            4273923,
+                            4808192,
+                            None,
+                            430243,
+                            1071617,
+                            1374019,
+                            1763205,
+                            1842406,
+                            2992930,
+                        ],
+                    }
+                ),
+                "duplicate_window_partition_keys",
+                order_sensitive=True,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
+            ),
+            id="duplicate_window_partition_keys",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                duplicate_window_order_keys,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "oid": [
+                            430243,
+                            454791,
+                            579908,
+                            1071617,
+                            1374019,
+                            1763205,
+                            1842406,
+                            2992930,
+                            3868359,
+                            3986496,
+                            4273923,
+                            4808192,
+                            5133509,
+                        ],
+                        "c": [2, 1, 1, 2, 2, 2, 2, 2, 1, 2, 1, 1, 1],
+                        "prev_oid": [
+                            None,
+                            430243,
+                            454791,
+                            579908,
+                            1071617,
+                            1374019,
+                            1763205,
+                            1842406,
+                            2992930,
+                            3868359,
+                            3986496,
+                            4273923,
+                            4808192,
+                        ],
+                    }
+                ),
+                "duplicate_window_order_keys",
+                order_sensitive=True,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
+            ),
+            id="duplicate_window_order_keys",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                duplicate_window_and_final_keys,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "c1": [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2],
+                        "c2": [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2],
+                        "oid": [
+                            454791,
+                            579908,
+                            3868359,
+                            4273923,
+                            4808192,
+                            5133509,
+                            430243,
+                            1071617,
+                            1374019,
+                            1763205,
+                            1842406,
+                            2992930,
+                            3986496,
+                        ],
+                        "running": [
+                            74602.81,
+                            128651.07,
+                            251727.91,
+                            347638.92,
+                            413116.97,
+                            587762.91,
+                            33082.83,
+                            254480.18,
+                            421496.79,
+                            437992.12,
+                            612283.53,
+                            715581.21,
+                            1028273.43,
+                        ],
+                    }
+                ),
+                "duplicate_window_and_final_keys",
+                order_sensitive=True,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
+            ),
+            id="duplicate_window_and_final_keys",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                duplicate_orderings_aliases,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "oid": [
+                            454791,
+                            579908,
+                            3868359,
+                            4273923,
+                            4808192,
+                            5133509,
+                            430243,
+                            1071617,
+                            1374019,
+                            1763205,
+                            1842406,
+                            2992930,
+                            3986496,
+                        ],
+                        "c1": [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2],
+                        "c2": [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2],
+                    }
+                ),
+                "duplicate_orderings_aliases",
+                order_sensitive=True,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
+            ),
+            id="duplicate_orderings_aliases",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                duplicate_orderings_join_keys,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "oid": [
+                            454791,
+                            579908,
+                            3868359,
+                            4273923,
+                            4808192,
+                            5133509,
+                            430243,
+                            1071617,
+                            1374019,
+                            1763205,
+                            1842406,
+                            2992930,
+                            3986496,
+                        ],
+                        "c1": [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2],
+                        "c2": [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2],
+                    }
+                ),
+                "duplicate_orderings_join_keys",
+                order_sensitive=True,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
+            ),
+            id="duplicate_orderings_join_keys",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                duplicate_orderings_join_keys,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "oid": [
+                            454791,
+                            579908,
+                            3868359,
+                            4273923,
+                            4808192,
+                            5133509,
+                            430243,
+                            1071617,
+                            1374019,
+                            1763205,
+                            1842406,
+                            2992930,
+                            3986496,
+                        ],
+                        "c1": [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2],
+                        "c2": [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2],
+                    }
+                ),
+                "duplicate_orderings_join_keys",
+                order_sensitive=True,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
+            ),
+            id="duplicate_orderings_join_keys",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                duplicate_top_k_orderings,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "oid": [1750466, 4722021, 3043270, 4576548, 2232932],
+                        "amount": [
+                            555285.16,
+                            544089.09,
+                            530604.44,
+                            525590.57,
+                            522720.61,
+                        ],
+                    }
+                ),
+                "duplicate_top_k_orderings",
+                order_sensitive=True,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
+            ),
+            id="duplicate_top_k_orderings",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                duplicate_orderings_mixed_direction,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "oid": [3986496, 1071617, 5133509, 1842406, 1374019],
+                        "amount": [
+                            312692.22,
+                            221397.35,
+                            174645.94,
+                            174291.41,
+                            167016.61,
+                        ],
+                        "r": [1, 2, 3, 4, 5],
+                    }
+                ),
+                "duplicate_orderings_mixed_direction",
+                order_sensitive=True,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
+            ),
+            id="duplicate_orderings_mixed_direction",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                duplicate_window_partition_join_keys,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "c1": [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2],
+                        "oid": [
+                            454791,
+                            579908,
+                            3868359,
+                            4273923,
+                            4808192,
+                            5133509,
+                            430243,
+                            1071617,
+                            1374019,
+                            1763205,
+                            1842406,
+                            2992930,
+                            3986496,
+                        ],
+                        "prev_oid": [
+                            None,
+                            454791,
+                            579908,
+                            3868359,
+                            4273923,
+                            4808192,
+                            None,
+                            430243,
+                            1071617,
+                            1374019,
+                            1763205,
+                            1842406,
+                            2992930,
+                        ],
+                    }
+                ),
+                "duplicate_window_partition_join_keys",
+                order_sensitive=True,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
+            ),
+            id="duplicate_window_partition_join_keys",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                duplicate_window_keys_in_filter,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "key": [1750466, 4722021, 3043270],
+                        "total_price": [555285.16, 544089.09, 530604.44],
+                    }
+                ),
+                "duplicate_window_keys_in_filter",
+                order_sensitive=True,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
+            ),
+            id="duplicate_window_keys_in_filter",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                duplicate_window_keys_best,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "key": [1, 2, 3],
+                        "best_order": [5133509, 3986496, None],
+                    }
+                ),
+                "duplicate_window_keys_best",
+                order_sensitive=True,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
+            ),
+            id="duplicate_window_keys_best",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                duplicate_window_partition_multi_level,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "key": [
+                            2487,
+                            15980,
+                            23828,
+                            43044,
+                            61453,
+                            63655,
+                            69321,
+                            76146,
+                            129934,
+                            144232,
+                            148504,
+                        ],
+                        "nk": [24, 16, 16, 2, 15, 19, 15, 17, 5, 7, 14],
+                        "rk": [1, 2, 1, 1, 1, 1, 2, 1, 1, 1, 1],
+                    }
+                ),
+                "duplicate_window_partition_multi_level",
+                order_sensitive=True,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
+            ),
+            id="duplicate_window_partition_multi_level",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                duplicate_top_k_then_order_by,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "oid": [4808192, 4273923, 3868359, 579908, 454791],
+                        "c1": [1, 1, 1, 1, 1],
+                        "c2": [1, 1, 1, 1, 1],
+                    }
+                ),
+                "duplicate_top_k_then_order_by",
+                order_sensitive=True,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
+            ),
+            id="duplicate_top_k_then_order_by",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                duplicate_top_k_merged_into_root,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "oid": [454791, 579908, 3868359, 4273923, 4808192],
+                        "c1": [1, 1, 1, 1, 1],
+                        "c2": [1, 1, 1, 1, 1],
+                    }
+                ),
+                "duplicate_top_k_merged_into_root",
+                order_sensitive=True,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
+            ),
+            id="duplicate_top_k_merged_into_root",
+        ),
     ],
 )
 def tpch_custom_pipeline_test_data(request) -> PyDoughPandasTest:
@@ -7073,24 +8517,24 @@ def test_pipeline_until_relational_tpch_custom(
 
 def test_pipeline_until_sql_tpch_custom(
     tpch_custom_pipeline_test_data: PyDoughPandasTest,
-    get_sample_graph: graph_fetcher,
-    empty_context_database: DatabaseContext,
+    all_dialects_empty_sample_context: tuple[DatabaseContext, GraphMetadata],
     get_sql_test_filename: Callable[[str, DatabaseDialect], str],
     update_tests: bool,
 ) -> None:
     """
     Same as test_pipeline_until_relational_tpch, but for the generated SQL text.
     """
+    db_context, graph = all_dialects_empty_sample_context
 
     tpch_custom_pipeline_test_data = tpch_custom_test_data_dialect_replacements(
-        empty_context_database.dialect, tpch_custom_pipeline_test_data
+        db_context.dialect, tpch_custom_pipeline_test_data
     )
 
     file_path: str = get_sql_test_filename(
-        tpch_custom_pipeline_test_data.test_name, empty_context_database.dialect
+        tpch_custom_pipeline_test_data.test_name, db_context.dialect
     )
     tpch_custom_pipeline_test_data.run_sql_test(
-        get_sample_graph, file_path, update_tests, empty_context_database
+        lambda _: graph, file_path, update_tests, db_context
     )
 
 
@@ -7342,7 +8786,7 @@ def test_pipeline_e2e_simple_week(
             bad_name_2,
             None,
             re.escape(
-                "Unrecognized term of TPCH: 'CUSTS'. Did you mean: parts, lines, customers, orders?"
+                "Unrecognized term of TPCH: 'CUSTS'. Did you mean: parts, lines, colors, months, customers?"
             ),
             id="bad_name_2",
         ),
@@ -7546,7 +8990,7 @@ def test_pipeline_e2e_simple_week(
             bad_cross_3,
             None,
             re.escape(
-                "Unrecognized term of TPCH.customers.TPCH: 'foo'. Did you mean: lines, parts, nations, orders, regions?"
+                "Unrecognized term of TPCH.customers.TPCH: 'foo'. Did you mean: colors, lines, months, parts, nations?"
             ),
             id="bad_cross_3",
         ),
@@ -7568,7 +9012,7 @@ def test_pipeline_e2e_simple_week(
             bad_cross_6,
             None,
             re.escape(
-                "Unrecognized term of TPCH.suppliers.TPCH.parts: 'suppliers'. Did you mean: size, lines, key, name, supply_records?"
+                "Unrecognized term of TPCH.suppliers.TPCH.parts: 'suppliers'. Did you mean: size, colors, lines, key, name?"
             ),
             id="bad_cross_6",
         ),

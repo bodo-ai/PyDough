@@ -26,6 +26,8 @@ from pydough.relational.rel_util import (
     contains_window,
 )
 
+from .conversion_helpers import build_new_ref_name
+
 
 class JoinRemapShuttle(RelationalExpressionShuttle):
     """
@@ -75,7 +77,11 @@ def project_join_transpose(project: Project) -> RelationalNode:
         "Input must be a Join node for project_join_transpose."
     )
     join: Join = project.input
-    pushable_columns: list[list[tuple[str, RelationalExpression]]] = [
+    # Each entry records the output name, the expression (in the project's
+    # column namespace), and whether the entry exists only to keep a column
+    # the join condition needs available rather than being an output the
+    # projection actually requested.
+    pushable_columns: list[list[tuple[str, RelationalExpression, bool]]] = [
         [] for _ in range(len(join.inputs))
     ]
     finder: ColumnReferenceFinder = ColumnReferenceFinder()
@@ -102,11 +108,15 @@ def project_join_transpose(project: Project) -> RelationalNode:
             # If the corresponding join is an inner join, mark the input as
             # pushable into that side.
             if join_input_index == 0 or join.join_type == JoinType.INNER:
-                pushable_columns[join_input_index].append((name, expr))
+                pushable_columns[join_input_index].append((name, expr, False))
 
     # If not every column can be pushed, abandon the attempt
     if sum(len(columns) for columns in pushable_columns) < len(project.columns):
         return project
+
+    # The set of output names the projection actually requested, so that
+    # columns kept alive only for the join condition never overwrite one.
+    requested_names: set[str] = set(project.columns)
 
     # Add all input references used in the join condition to a list of columns
     # that must be preserved for each join input.
@@ -127,7 +137,7 @@ def project_join_transpose(project: Project) -> RelationalNode:
             assert isinstance(expr, ColumnReference)
             join_input_index = join.default_input_aliases.index(expr.input_name)
             pushable_columns[join_input_index].append(
-                (name, ColumnReference(name, expr.data_type))
+                (name, ColumnReference(name, expr.data_type), True)
             )
 
     left_renamings: dict[str, RelationalExpression] = {}
@@ -146,25 +156,34 @@ def project_join_transpose(project: Project) -> RelationalNode:
         ]
         input_name: str | None = join.default_input_aliases[idx]
         new_input_cols: dict[str, RelationalExpression] = new_input_col_sets[idx]
-        for name, expr in pushable_columns[idx]:
+        for name, expr, condition_only in pushable_columns[idx]:
+            # Transpose the expression into the input's namespace before
+            # checking for name collisions, so the comparison is apples to
+            # apples with whatever is already in `new_input_cols`.
+            transposed_expr: RelationalExpression = expr.accept_shuttle(transposer)
             input_expr_name: str = name
             counter: int = 0
-            # If the name already exists, create a new name for the column
-            # expression in the new projection that will be part of the input.
-            while input_expr_name in new_input_cols:
-                if expr == new_input_cols[name]:
-                    break
-                input_expr_name += f"_{counter}"
+            # If the candidate name is already taken by a different
+            # expression, find a fresh name for the column in the new
+            # projection that will be part of the input.
+            while (
+                input_expr_name in new_input_cols
+                and transposed_expr != new_input_cols[input_expr_name]
+            ):
+                input_expr_name = build_new_ref_name(name, counter)
                 counter += 1
             # Add the expression to the projection for the referenced input,
             # and a reference to the new column in the join's columns.
-            transposed_expr: RelationalExpression = expr.accept_shuttle(transposer)
             new_input_cols[input_expr_name] = transposed_expr
-            new_columns[name] = ColumnReference(
+            new_col_ref: ColumnReference = ColumnReference(
                 input_expr_name, expr.data_type, input_name=input_name
             )
+            # A column kept alive only to satisfy the join condition must
+            # never overwrite an output the projection actually requested.
+            if not condition_only or name not in requested_names:
+                new_columns[name] = new_col_ref
             if isinstance(transposed_expr, ColumnReference):
-                renaming[transposed_expr.name] = new_columns[name]
+                renaming[transposed_expr.name] = new_col_ref
         # Create the projection on top of the join's input, unless the
         # projection would be a no-op
         if new_input_cols != join_input.columns:
@@ -266,7 +285,11 @@ def merge_adjacent_projects(node: RelationalRoot | Project) -> RelationalNode:
             )
             for ordering in node.orderings
         ]
-        if node.input.orderings == new_orderings:
+        new_orderings = ExpressionSortInfo.deduplicate(new_orderings)
+        if ExpressionSortInfo.same_orderings(
+            ExpressionSortInfo.deduplicate(node.input.orderings),
+            new_orderings,
+        ):
             # If the orderings are the same, pull in the limit into the root.
             # Replace all column references in the root's columns with
             # the expressions from the child projection.
