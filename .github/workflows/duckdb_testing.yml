@@ -7,6 +7,11 @@ on:
         description: "JSON string of Python versions"
         type: string
         required: true
+      ref:
+        description: "Git ref (commit SHA) to check out"
+        type: string
+        required: false
+        default: ""
 
 jobs:
   duckdb-tests:
@@ -18,6 +23,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Setup Python ${{ matrix.python-version }}
         id: setup-python
