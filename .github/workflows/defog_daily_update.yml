@@ -2,6 +2,12 @@ name: Run DEFOG Daily Update
 
 on:
   workflow_call:
+    inputs:
+      ref:
+        description: "Git ref (commit SHA) to check out"
+        type: string
+        required: false
+        default: ""
     secrets:
       SF_USERNAME:
         required: true
@@ -19,6 +25,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Setup Python
         uses: actions/setup-python@v7
