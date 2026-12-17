@@ -85,6 +85,7 @@ jobs:
                 break;
               }
             }
+            core.setOutput("matched", matched ? "true" : "false");
             if (!matched) {
               core.info("Comment is not an /ok-to-test command, skipping.");
               return;
@@ -129,7 +130,7 @@ jobs:
             core.setOutput("sha", pr.data.head.sha);
 
       - name: React to comment
-        if: always()
+        if: steps.check.outputs.matched == 'true'
         uses: actions/github-script@v7
         with:
           script: |
