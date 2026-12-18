@@ -1,0 +1,7 @@
+ROOT(columns=[('nk', n_nationkey), ('oid', o_orderkey), ('s', s)], orderings=[])
+ JOIN(condition=True:bool, type=INNER, cardinality=PLURAL_ACCESS, reverse_cardinality=PLURAL_ACCESS, columns={'n_nationkey': t0.n_nationkey, 'o_orderkey': t1.o_orderkey, 's': t1.s})
+  FILTER(condition=n_nationkey <= 1:numeric, columns={'n_nationkey': n_nationkey})
+   SCAN(table=tpch.NATION, columns={'n_nationkey': n_nationkey})
+  PROJECT(columns={'o_orderkey': o_orderkey, 's': RELSUM(args=[o_totalprice], partition=[o_custkey], order=[])})
+   FILTER(condition=o_custkey <= 2:numeric, columns={'o_custkey': o_custkey, 'o_orderkey': o_orderkey, 'o_totalprice': o_totalprice})
+    SCAN(table=tpch.ORDERS, columns={'o_custkey': o_custkey, 'o_orderkey': o_orderkey, 'o_totalprice': o_totalprice})

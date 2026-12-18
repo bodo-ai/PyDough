@@ -178,6 +178,22 @@ from pydough.unqualified import (
             id="downstream_3",
         ),
         pytest.param(
+            "lhs = customers.CALCULATE(k=key)\n"
+            "result = lhs.CROSS(orders.WHERE(customer_key == k))",
+            "Unrecognized term of TPCH.orders: 'k'.",
+            id="cross_tpch_rhs_lhs_term",
+        ),
+        pytest.param(
+            "result = regions.CROSS(orders.CALCULATE(t=RELSUM(total_price, per='regions')))",
+            "unrecognized ancestor 'regions'; did you mean one of: 'TPCH'",
+            id="cross_tpch_post_cross_window_per_lhs_ancestor",
+        ),
+        pytest.param(
+            "result = regions.CROSS(customers.orders).CALCULATE(t=RELSUM(total_price, per='customers'))",
+            "unrecognized ancestor 'customers'; did you mean one of: 'TPCH', 'regions'",
+            id="cross_tpch_post_cross_per_rhs_ancestor",
+        ),
+        pytest.param(
             "result = regions.CALCULATE(n1=name, n2=CROSS(regions).name)",
             "Expected all terms in CALCULATE(n1=name, n2=CROSS(TPCH.regions).name) to be singular, but encountered a plural expression: CROSS(TPCH.regions).name",
             id="plural_cross",

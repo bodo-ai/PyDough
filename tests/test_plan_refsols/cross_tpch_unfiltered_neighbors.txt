@@ -1,0 +1,7 @@
+ROOT(columns=[('k', c_custkey), ('c', o_custkey), ('oid', o_orderkey), ('prev_oid', prev_oid), ('next_oid', next_oid)], orderings=[])
+ JOIN(condition=True:bool, type=INNER, cardinality=PLURAL_ACCESS, reverse_cardinality=PLURAL_ACCESS, columns={'c_custkey': t0.c_custkey, 'next_oid': t1.next_oid, 'o_custkey': t1.o_custkey, 'o_orderkey': t1.o_orderkey, 'prev_oid': t1.prev_oid})
+  FILTER(condition=c_custkey <= 2:numeric, columns={'c_custkey': c_custkey})
+   SCAN(table=tpch.CUSTOMER, columns={'c_custkey': c_custkey})
+  PROJECT(columns={'next_oid': NEXT(args=[o_orderkey], partition=[o_custkey], order=[(o_orderkey):asc_last]), 'o_custkey': o_custkey, 'o_orderkey': o_orderkey, 'prev_oid': PREV(args=[o_orderkey], partition=[o_custkey], order=[(o_orderkey):asc_last])})
+   FILTER(condition=o_custkey <= 2:numeric, columns={'o_custkey': o_custkey, 'o_orderkey': o_orderkey})
+    SCAN(table=tpch.ORDERS, columns={'o_custkey': o_custkey, 'o_orderkey': o_orderkey})

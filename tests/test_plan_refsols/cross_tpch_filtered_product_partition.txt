@@ -1,0 +1,6 @@
+ROOT(columns=[('k', c_custkey), ('c', o_custkey), ('oid', o_orderkey), ('running', RELSUM(args=[o_totalprice], partition=[o_custkey, c_custkey], order=[(o_orderkey):asc_last], cumulative=True))], orderings=[])
+ JOIN(condition=t1.o_totalprice > (t0.c_custkey * 100000:numeric), type=INNER, cardinality=PLURAL_FILTER, reverse_cardinality=PLURAL_FILTER, columns={'c_custkey': t0.c_custkey, 'o_custkey': t1.o_custkey, 'o_orderkey': t1.o_orderkey, 'o_totalprice': t1.o_totalprice})
+  FILTER(condition=c_custkey <= 2:numeric, columns={'c_custkey': c_custkey})
+   SCAN(table=tpch.CUSTOMER, columns={'c_custkey': c_custkey})
+  FILTER(condition=o_custkey <= 2:numeric, columns={'o_custkey': o_custkey, 'o_orderkey': o_orderkey, 'o_totalprice': o_totalprice})
+   SCAN(table=tpch.ORDERS, columns={'o_custkey': o_custkey, 'o_orderkey': o_orderkey, 'o_totalprice': o_totalprice})

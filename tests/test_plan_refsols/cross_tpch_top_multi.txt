@@ -1,0 +1,4 @@
+ROOT(columns=[('c', o_custkey), ('oid', o_orderkey), ('running', running), ('prev_oid', PREV(args=[o_orderkey], partition=[o_custkey], order=[(o_orderkey):asc_last]))], orderings=[])
+ PROJECT(columns={'o_custkey': o_custkey, 'o_orderkey': o_orderkey, 'running': RELSUM(args=[o_totalprice], partition=[o_custkey], order=[(o_orderkey):asc_last], cumulative=True)})
+  FILTER(condition=o_custkey <= 2:numeric, columns={'o_custkey': o_custkey, 'o_orderkey': o_orderkey, 'o_totalprice': o_totalprice})
+   SCAN(table=tpch.ORDERS, columns={'o_custkey': o_custkey, 'o_orderkey': o_orderkey, 'o_totalprice': o_totalprice})
