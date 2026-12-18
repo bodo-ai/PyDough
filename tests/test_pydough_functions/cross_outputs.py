@@ -1,7 +1,21 @@
-"""Reference values from the repository SQLite TPC-H fixture for CROSS tests."""
+"""
+Expected values for the CROSS tests in test_pipeline_cross.py.
 
-# Expected values for the repository's full TPC-H fixture, not the small repro.
-# Each row is (customer, order, amount, running total, previous order, next order).
+All values come from the SQLite TPC-H database used by the e2e tests
+(`tpch.db`, see demos/setup_tpch.sh). They were derived with plain SQL against
+that database, independently of PyDough, using the queries shown next to each
+constant.
+"""
+
+# Orders of customers 1 and 2, the RHS of most tests. Each row is
+# (customer, order, amount, running total, previous order, next order):
+#
+#   SELECT o_custkey, o_orderkey, o_totalprice,
+#     SUM(o_totalprice) OVER (PARTITION BY o_custkey ORDER BY o_orderkey
+#       ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW),
+#     LAG(o_orderkey) OVER (PARTITION BY o_custkey ORDER BY o_orderkey),
+#     LEAD(o_orderkey) OVER (PARTITION BY o_custkey ORDER BY o_orderkey)
+#   FROM orders WHERE o_custkey <= 2 ORDER BY o_custkey, o_orderkey
 ORDERS = [
     (1, 454791, 74602.81, 74602.81, None, 579908),
     (1, 579908, 54048.26, 128651.07, 454791, 3868359),
@@ -21,13 +35,32 @@ ORDER_IDS = sorted(oid for _, oid, *_ in ORDERS)
 CUSTOMER_KEYS = (1, 2)
 REGION_KEYS = (0, 1)
 NATION_KEYS = (0, 1)
+
+# SELECT o_custkey, SUM(o_totalprice) FROM orders
+# WHERE o_custkey <= 2 GROUP BY o_custkey
 CUSTOMER_TOTALS = {1: 587762.91, 2: 1028273.43}
+# SELECT SUM(o_totalprice) FROM orders WHERE o_custkey <= 2
 RHS_TOTAL = 1616036.34
-CROSS_TOTAL = 3232072.68
-OUTER_TOTAL = 6464145.36
+# A global window over a CROSS whose LHS has two rows sees every RHS order
+# twice. Crossing that result with two more rows (the regions) doubles it again.
+CROSS_TOTAL = 2 * RHS_TOTAL
+OUTER_TOTAL = 2 * CROSS_TOTAL
+# SELECT SUM(o_totalprice) FROM (SELECT o_totalprice FROM orders
+#   WHERE o_custkey <= 2 ORDER BY o_orderkey LIMIT 2)
+TOP2_TOTAL = 107685.64
+# Customers 1-5 are the global TOP_K(5); only customer 3 is in nation 1:
+# SELECT c_nationkey, SUM(c_acctbal) FROM customer
+# WHERE c_custkey <= 5 GROUP BY c_nationkey
+NATION_1_TOP5_BALANCE = 7498.12
 
 RUNNING_COLUMNS = ["c", "oid", "running"]
 RUNNING_ROWS = [(c, oid, running) for c, oid, _, running, _, _ in ORDERS]
+# Same running total, but only over orders above 100000:
+#
+#   SELECT o_custkey, o_orderkey,
+#     SUM(o_totalprice) OVER (PARTITION BY o_custkey ORDER BY o_orderkey
+#       ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
+#   FROM orders WHERE o_custkey <= 2 AND o_totalprice > 100000
 FILTERED_RUNNING_ROWS = [
     (1, 3868359, 123076.84),
     (1, 5133509, 297722.78),
@@ -42,8 +75,13 @@ NEIGHBOR_ROWS = [(c, oid, prev, nxt) for c, oid, _, _, prev, nxt in ORDERS]
 MULTI_COLUMNS = ["c", "oid", "running", "prev_oid"]
 MULTI_ROWS = [(c, oid, running, prev) for c, oid, _, running, prev, _ in ORDERS]
 
-# The per-nation test deliberately includes multiple customers in a nation.
-# Store the expected nation total once, followed by that nation's order IDs.
+# Orders of customers 1-14 grouped by nation. Several nations hold more than
+# one of these customers, so a window per nation must not be per customer.
+# Each entry is (nation total, order IDs of that nation):
+#
+#   SELECT c_nationkey, SUM(o_totalprice), GROUP_CONCAT(o_orderkey)
+#   FROM orders JOIN customer ON c_custkey = o_custkey
+#   WHERE o_custkey <= 14 GROUP BY c_nationkey
 NATION_ORDERS = [
     (
         1064401.16,

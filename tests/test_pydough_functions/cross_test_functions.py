@@ -232,7 +232,10 @@ def cross_without_windows():
     return lhs.CROSS(rhs).CALCULATE(k, c, oid, amount)
 
 
-def cross_correlated_partition_source():
+def cross_filtered_product_partition():
+    # Partitions the filtered CROSS product by an LHS and an RHS key, so each
+    # (k, c) group's running total only sees the orders that survived the
+    # LHS-dependent threshold.
     lhs = customers.WHERE(key <= 2).CALCULATE(k=key, threshold=key * 100000)
     rhs = orders.WHERE(customer_key <= 2).CALCULATE(
         c=customer_key, oid=key, amount=total_price
@@ -291,7 +294,9 @@ def cross_rhs_partition_aggregate():
     return lhs.CROSS(rhs).WHERE(c == k).CALCULATE(c, n, oid, running)
 
 
-def cross_rhs_lhs_filter_after_window():
+def cross_filter_after_rhs_window():
+    # The RHS window is computed on all orders, then the CROSS result is
+    # filtered, so the surviving rows keep their unfiltered running totals.
     accounts = (
         orders.WHERE(customer_key <= 2)
         .CALCULATE(c=customer_key, oid=key)
@@ -304,11 +309,12 @@ def cross_rhs_lhs_filter_after_window():
         running=RELSUM(total_price, by=oid.ASC(), per="acct", cumulative=True),
     )
     lhs = customers.WHERE(key <= 2).CALCULATE(k=key)
-    # Keep the accumulated values of orders filtered out after the window.
     return lhs.CROSS(rhs).WHERE((c == k) & (amount > 100000)).CALCULATE(c, oid, running)
 
 
-def cross_rhs_lhs_filter_before_window():
+def cross_running_window_per_lhs_after_filter():
+    # The cumulative window runs after CROSS and the match filter, scoped to
+    # the LHS customer, so it only accumulates that customer's orders.
     accounts = (
         orders.WHERE(customer_key <= 2)
         .CALCULATE(c=customer_key, oid=key)
@@ -328,7 +334,9 @@ def cross_rhs_lhs_filter_before_window():
     )
 
 
-def cross_filter_before_global_window():
+def cross_total_window_per_lhs_after_filter():
+    # Same as cross_running_window_per_lhs_after_filter, but with a
+    # non-cumulative total per LHS customer.
     lhs = customers.WHERE(key <= 2).CALCULATE(k=key)
     rhs = orders.WHERE(customer_key <= 2).CALCULATE(
         c=customer_key,
@@ -422,9 +430,10 @@ def cross_explicit_per_after_join():
     return accounts.orders.CALCULATE(k, c, oid, total=RELSUM(amount, per="acct"))
 
 
-def cross_rhs_per_lhs_ancestor():
-    # The window is evaluated after CROSS so that the LHS
-    # region is an accessible ancestor.
+def cross_post_cross_window_per_lhs_ancestor():
+    # The window is evaluated after CROSS so that the LHS region is an
+    # accessible ancestor. Naming it from inside the RHS is a qualification
+    # error, see test_qualification_errors.py.
     rhs = orders.WHERE(customer_key <= 2).CALCULATE(oid=key, amount=total_price)
     lhs = (
         regions.WHERE(key == 1)
@@ -513,6 +522,33 @@ def cross_overwritten_rhs_property():
         .CALCULATE(oid, amount=amount + 100)
     )
     return lhs.CROSS(rhs).CALCULATE(k, oid, amount)
+
+
+def cross_overwritten_rhs_column():
+    # The RHS replaces a real column with a calculation of the same name, so
+    # CROSS must export LOWER(name), not the original column.
+    lhs = regions.WHERE(key <= 1).CALCULATE(rk=key)
+    rhs = nations.WHERE(key <= 2).CALCULATE(nk=key, name=LOWER(name))
+    return lhs.CROSS(rhs).CALCULATE(rk, nk, name)
+
+
+def cross_table_scan_child_aggregation():
+    """
+    Tests that aggregating a child collection after a CROSS between two
+    plural table scans preserves the left-side grouping context and does
+    not multiply the aggregated values.
+    """
+    moments = orders.WHERE(ISIN(key, (1, 2, 3))).CALCULATE(moment_id=key)
+    people = customers.WHERE(key <= 2)
+    return (
+        moments.CROSS(people)
+        .CALCULATE(
+            moment_id,
+            customer_id=key,
+            total_ever=SUM(orders.total_price),
+        )
+        .ORDER_BY(moment_id.ASC(), customer_id.ASC())
+    )
 
 
 def cross_empty_lhs():

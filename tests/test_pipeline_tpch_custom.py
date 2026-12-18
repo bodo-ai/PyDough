@@ -98,7 +98,6 @@ from tests.test_pydough_functions.simple_pydough_functions import (
     bad_child_reuse_5,
     chained_partition_transformed_key,
     cross_similar_partitions,
-    cross_table_scan_child_aggregation,
     cross_table_scan_reverse_singular,
     customer_largest_order_deltas,
     customer_most_recent_orders,
@@ -303,6 +302,7 @@ from tests.test_pydough_functions.user_collections import (
 
 from .conftest import tpch_custom_test_data_dialect_replacements
 from .testing_utilities import (
+    SQLITE_ONLY_SKIPPED_DIALECTS,
     PyDoughPandasTest,
     get_day_of_week,
     get_start_of_week,
@@ -310,10 +310,6 @@ from .testing_utilities import (
     harmonize_types,
     run_e2e_error_test,
 )
-
-SQLITE_ONLY_SKIPPED_DIALECTS: set[str] = {
-    dialect.name for dialect in DatabaseDialect if dialect != DatabaseDialect.SQLITE
-}
 
 
 @pytest.fixture(
@@ -7591,29 +7587,6 @@ SQLITE_ONLY_SKIPPED_DIALECTS: set[str] = {
                 "cross_table_scan_reverse_singular",
             ),
             id="cross_table_scan_reverse_singular",
-        ),
-        pytest.param(
-            PyDoughPandasTest(
-                cross_table_scan_child_aggregation,
-                "TPCH",
-                lambda: pd.DataFrame(
-                    {
-                        "moment_id": [1, 1, 2, 2, 3, 3],
-                        "customer_id": [1, 2, 1, 2, 1, 2],
-                        "total_ever": [
-                            587762.91,
-                            1028273.4299999999,
-                            587762.91,
-                            1028273.4299999999,
-                            587762.91,
-                            1028273.4299999999,
-                        ],
-                    }
-                ),
-                "cross_table_scan_child_aggregation",
-                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
-            ),
-            id="cross_table_scan_child_aggregation",
         ),
         pytest.param(
             PyDoughPandasTest(
