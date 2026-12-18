@@ -1,12 +1,16 @@
+WITH _s3 AS (
+  SELECT
+    orders.o_orderkey,
+    SUM(orders.o_totalprice) OVER (PARTITION BY customer.c_nationkey) AS s
+  FROM tpch.customer AS customer
+  JOIN tpch.orders AS orders
+    ON customer.c_custkey = orders.o_custkey AND orders.o_custkey <= 14
+)
 SELECT
   customer.c_custkey AS k,
-  orders.o_orderkey AS oid,
-  SUM(orders.o_totalprice) OVER (PARTITION BY customer_2.c_nationkey, customer.c_custkey) AS s
+  _s3.o_orderkey AS oid,
+  _s3.s
 FROM tpch.customer AS customer
-CROSS JOIN tpch.nation AS nation
-JOIN tpch.customer AS customer_2
-  ON customer_2.c_nationkey = nation.n_nationkey
-JOIN tpch.orders AS orders
-  ON customer_2.c_custkey = orders.o_custkey AND orders.o_custkey <= 14
+CROSS JOIN _s3 AS _s3
 WHERE
   customer.c_custkey <= 2

@@ -1,4 +1,4 @@
-"""TPC-H queries that exercise window scope across CROSS boundaries."""
+"""TPC-H queries for CROSS cardinality, independent operands and window scope."""
 
 # ruff: noqa
 # mypy: ignore-errors
@@ -113,7 +113,7 @@ def cross_unfiltered_neighbors():
         next_oid=NEXT(oid, by=oid.ASC(), per="acct"),
     )
     lhs = customers.WHERE(key <= 2).CALCULATE(k=key)
-    return lhs.CROSS(rhs).CALCULATE(c, oid, prev_oid, next_oid)
+    return lhs.CROSS(rhs).CALCULATE(k, c, oid, prev_oid, next_oid)
 
 
 def cross_post_cross_window():
@@ -124,7 +124,7 @@ def cross_post_cross_window():
     )
     rhs = accounts.orders.CALCULATE(c, oid, amount=total_price)
     lhs = customers.WHERE(key <= 2).CALCULATE(k=key)
-    return lhs.CROSS(rhs).CALCULATE(c, oid, cross_total=RELSUM(amount))
+    return lhs.CROSS(rhs).CALCULATE(k, c, oid, cross_total=RELSUM(amount))
 
 
 def cross_filtered_top():
@@ -164,7 +164,7 @@ def cross_mixed_windows():
         running=RELSUM(total_price, by=oid.ASC(), per="acct", cumulative=True),
     )
     lhs = customers.WHERE(key <= 2).CALCULATE(k=key)
-    return lhs.CROSS(rhs).CALCULATE(c, oid, running, cross_total=RELSUM(amount))
+    return lhs.CROSS(rhs).CALCULATE(k, c, oid, running, cross_total=RELSUM(amount))
 
 
 def cross_top_multi():
@@ -229,20 +229,24 @@ def cross_without_windows():
     )
     rhs = accounts.orders.CALCULATE(c, oid, amount=total_price)
     lhs = customers.WHERE(key <= 2).CALCULATE(k=key)
-    return lhs.CROSS(rhs).CALCULATE(c, oid, amount)
+    return lhs.CROSS(rhs).CALCULATE(k, c, oid, amount)
 
 
 def cross_correlated_partition_source():
     lhs = customers.WHERE(key <= 2).CALCULATE(k=key, threshold=key * 100000)
+    rhs = orders.WHERE(customer_key <= 2).CALCULATE(
+        c=customer_key, oid=key, amount=total_price
+    )
+    # Filter the product, then partition the surviving orders by both keys.
     accounts = (
-        orders.WHERE((customer_key <= 2) & (total_price > threshold))
-        .CALCULATE(c=customer_key, oid=key)
-        .PARTITION(name="acct", by=c)
+        lhs.CROSS(rhs)
+        .WHERE(amount > threshold)
+        .CALCULATE(k, c, oid, amount)
+        .PARTITION(name="acct", by=(k, c))
     )
-    rhs = accounts.orders.CALCULATE(
-        c, oid, running=RELSUM(total_price, by=oid.ASC(), per="acct", cumulative=True)
+    return accounts.orders.CALCULATE(
+        k, c, oid, running=RELSUM(amount, by=oid.ASC(), per="acct", cumulative=True)
     )
-    return lhs.CROSS(rhs).CALCULATE(k, c, oid, running)
 
 
 def cross_rhs_window_no_per():
@@ -294,10 +298,14 @@ def cross_rhs_lhs_filter_after_window():
         .PARTITION(name="acct", by=c)
     )
     rhs = accounts.orders.CALCULATE(
-        c, oid, running=RELSUM(total_price, by=oid.ASC(), per="acct", cumulative=True)
-    ).WHERE(c == k)
+        c,
+        oid,
+        amount=total_price,
+        running=RELSUM(total_price, by=oid.ASC(), per="acct", cumulative=True),
+    )
     lhs = customers.WHERE(key <= 2).CALCULATE(k=key)
-    return lhs.CROSS(rhs).CALCULATE(c, oid, running)
+    # Keep the accumulated values of orders filtered out after the window.
+    return lhs.CROSS(rhs).WHERE((c == k) & (amount > 100000)).CALCULATE(c, oid, running)
 
 
 def cross_rhs_lhs_filter_before_window():
@@ -309,12 +317,14 @@ def cross_rhs_lhs_filter_before_window():
     rhs = accounts.orders.CALCULATE(c, oid, amount=total_price)
     lhs = customers.WHERE(key <= 2).CALCULATE(k=key)
 
-    return lhs.CROSS(rhs).WHERE(c == k).CALCULATE(
-        c,
-        oid,
-        running=RELSUM(
-            amount, by=oid.ASC(), per="customers", cumulative=True
-        ),
+    return (
+        lhs.CROSS(rhs)
+        .WHERE(c == k)
+        .CALCULATE(
+            c,
+            oid,
+            running=RELSUM(amount, by=oid.ASC(), per="customers", cumulative=True),
+        )
     )
 
 
@@ -337,13 +347,11 @@ def cross_filter_before_global_window():
 
 
 def cross_rhs_filter_after_global_window():
-    rhs = (
-        orders.WHERE(customer_key <= 2)
-        .CALCULATE(oid=key, total=RELSUM(total_price))
-        .WHERE(customer_key == k)
+    rhs = orders.WHERE(customer_key <= 2).CALCULATE(
+        c=customer_key, oid=key, total=RELSUM(total_price)
     )
     lhs = customers.WHERE(key <= 2).CALCULATE(k=key)
-    return lhs.CROSS(rhs).CALCULATE(k, oid, total)
+    return lhs.CROSS(rhs).WHERE(c == k).CALCULATE(k, oid, total)
 
 
 def cross_rhs_top_k_before_window():
@@ -396,7 +404,8 @@ def cross_window_inside_aggregate():
 
 
 def cross_window_in_rhs_child_subtree():
-    ranked = orders.CALCULATE(t=RELSUM(total_price))
+    # Explicit customer scope; the global child window is tested separately.
+    ranked = orders.CALCULATE(t=RELSUM(total_price, per="customers"))
     rhs = customers.WHERE(key <= 2).CALCULATE(ck=key, total=SUM(ranked.t))
     lhs = nations.WHERE(key <= 1).CALCULATE(nk=key)
     return lhs.CROSS(rhs).CALCULATE(nk, ck, total)
@@ -408,23 +417,15 @@ def cross_explicit_per_after_join():
     )
     lhs = customers.WHERE(key <= 2).CALCULATE(k=key)
 
-    accounts = (
-        lhs.CROSS(rhs)
-        .CALCULATE(k, c, oid, amount)
-        .PARTITION(name="acct", by=c)
-    )
+    accounts = lhs.CROSS(rhs).CALCULATE(k, c, oid, amount).PARTITION(name="acct", by=c)
 
-    return accounts.orders.CALCULATE(
-        k, c, oid, total=RELSUM(amount, per="acct")
-    )
+    return accounts.orders.CALCULATE(k, c, oid, total=RELSUM(amount, per="acct"))
 
 
 def cross_rhs_per_lhs_ancestor():
     # The window is evaluated after CROSS so that the LHS
     # region is an accessible ancestor.
-    rhs = orders.WHERE(customer_key <= 2).CALCULATE(
-        oid=key, amount=total_price
-    )
+    rhs = orders.WHERE(customer_key <= 2).CALCULATE(oid=key, amount=total_price)
     lhs = (
         regions.WHERE(key == 1)
         .CALCULATE(rk=key)
@@ -440,14 +441,16 @@ def cross_rhs_per_lhs_ancestor():
         total=RELSUM(amount, per="regions"),
     )
 
+
 def cross_nested_per_inner_lhs():
-    # `per` names the LHS of the inner CROSS, which lies inside the RHS of
-    # the outer CROSS. The inner CROSS adds no implicit key, the outer one
-    # still adds the region.
-    ranked = orders.WHERE(customer_key <= 2).CALCULATE(
-        oid=key, t=RELSUM(total_price, per="customers")
+    # The inner window is scoped to its LHS customer, before the outer CROSS.
+    rhs = orders.WHERE(customer_key <= 2).CALCULATE(oid=key, amount=total_price)
+    inner = (
+        customers.WHERE(key <= 2)
+        .CALCULATE(k=key)
+        .CROSS(rhs)
+        .CALCULATE(k, oid, t=RELSUM(amount, per="customers"))
     )
-    inner = customers.WHERE(key <= 2).CALCULATE(k=key).CROSS(ranked)
     lhs = regions.WHERE(key <= 1).CALCULATE(rk=key)
     return lhs.CROSS(inner).CALCULATE(rk, k, oid, t)
 
@@ -459,3 +462,66 @@ def cross_range_lhs():
     )
     lhs = pydough.range_collection("rng", "i", 0, 2).CALCULATE(i)
     return lhs.CROSS(rhs).CALCULATE(i, oid, r, tot)
+
+
+def cross_rhs_child_count():
+    # #631: aggregate on the RHS before multiplying rows by the LHS.
+    lhs = nations.WHERE(key <= 1).CALCULATE(nk=key)
+    rhs = customers.WHERE(key <= 2).CALCULATE(ck=key, n=COUNT(orders))
+    return lhs.CROSS(rhs).CALCULATE(nk, ck, n)
+
+
+def cross_rhs_child_sum():
+    # #631: each nation must retain the original total for each customer.
+    lhs = nations.WHERE(key <= 1).CALCULATE(nk=key)
+    rhs = customers.WHERE(key <= 2).CALCULATE(ck=key, total=SUM(orders.total_price))
+    return lhs.CROSS(rhs).CALCULATE(nk, ck, total)
+
+
+def cross_rhs_child_global_window():
+    # #632: evaluate the child window over the global filtered orders first.
+    ranked = orders.WHERE(customer_key <= 2).CALCULATE(t=RELSUM(total_price))
+    rhs = customers.WHERE(key <= 2).CALCULATE(ck=key, total=SUM(ranked.t))
+    lhs = nations.WHERE(key <= 1).CALCULATE(nk=key)
+    return lhs.CROSS(rhs).CALCULATE(nk, ck, total)
+
+
+def cross_rhs_child_top_k():
+    # #632: TOP_K must choose the global first five customers, before the
+    # nation join and before the outer CROSS.
+    lhs = customers.WHERE(key <= 2).CALCULATE(k=key)
+    rhs = nations.WHERE(key <= 1).CALCULATE(
+        nk=key, top_total=SUM(customers.TOP_K(5, by=key.ASC()).account_balance)
+    )
+    return lhs.CROSS(rhs).CALCULATE(k, nk, top_total)
+
+
+def cross_range_rhs_window():
+    lhs = customers.WHERE(key <= 2).CALCULATE(k=key)
+    rhs = pydough.range_collection("rng", "i", 1, 4).CALCULATE(
+        i, rank=RANKING(by=i.ASC()), running=RELSUM(i, by=i.ASC(), cumulative=True)
+    )
+    return lhs.CROSS(rhs).CALCULATE(k, i, rank, running)
+
+
+def cross_overwritten_rhs_property():
+    # Keep both CALCULATE stages: collapsing them hides the overwrite regression.
+    lhs = customers.WHERE(key <= 2).CALCULATE(k=key)
+    rhs = (
+        orders.WHERE(customer_key <= 2)
+        .CALCULATE(oid=key, amount=total_price)
+        .CALCULATE(oid, amount=amount + 100)
+    )
+    return lhs.CROSS(rhs).CALCULATE(k, oid, amount)
+
+
+def cross_empty_lhs():
+    lhs = customers.WHERE(key < 0).CALCULATE(k=key)
+    rhs = orders.WHERE(customer_key <= 2).CALCULATE(oid=key)
+    return lhs.CROSS(rhs).CALCULATE(k, oid)
+
+
+def cross_empty_rhs():
+    lhs = customers.WHERE(key <= 2).CALCULATE(k=key)
+    rhs = orders.WHERE(customer_key < 0).CALCULATE(oid=key)
+    return lhs.CROSS(rhs).CALCULATE(k, oid)

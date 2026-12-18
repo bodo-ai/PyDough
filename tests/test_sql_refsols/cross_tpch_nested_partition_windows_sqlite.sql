@@ -1,46 +1,38 @@
-WITH _s3 AS (
-  SELECT DISTINCT
-    o_custkey
+WITH _s1 AS (
+  SELECT
+    o_custkey,
+    o_orderkey,
+    o_totalprice,
+    SUM(o_totalprice) OVER (
+      PARTITION BY o_custkey
+      ORDER BY o_orderkey
+      ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+    ) AS running
   FROM tpch.orders
   WHERE
     o_custkey <= 2
-), _t1 AS (
+), _s3 AS (
   SELECT
-    orders.o_custkey AS c,
     customer.c_custkey,
-    orders.o_orderkey,
-    orders.o_totalprice,
-    region.r_regionkey,
-    SUM(orders.o_totalprice) OVER (
-      PARTITION BY _s3.o_custkey, customer.c_custkey, region.r_regionkey
-      ORDER BY orders.o_orderkey
-      ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
-    ) AS running
-  FROM tpch.region AS region
-  JOIN tpch.customer AS customer
-    ON customer.c_custkey <= 2
-  CROSS JOIN _s3 AS _s3
-  JOIN tpch.orders AS orders
-    ON _s3.o_custkey = orders.o_custkey AND orders.o_custkey <= 2
+    _s1.o_custkey,
+    _s1.o_orderkey,
+    _s1.o_totalprice,
+    _s1.running,
+    SUM(_s1.o_totalprice) OVER () AS inner_total
+  FROM tpch.customer AS customer
+  CROSS JOIN _s1 AS _s1
   WHERE
-    region.r_regionkey <= 1
-), _t0 AS (
-  SELECT
-    c,
-    c_custkey,
-    o_orderkey,
-    o_totalprice,
-    r_regionkey,
-    running,
-    SUM(o_totalprice) OVER (PARTITION BY r_regionkey) AS inner_total
-  FROM _t1
+    customer.c_custkey <= 2
 )
 SELECT
-  r_regionkey AS r,
-  c_custkey AS k,
-  c,
-  o_orderkey AS oid,
-  running,
-  inner_total,
-  SUM(o_totalprice) OVER () AS outer_total
-FROM _t0
+  region.r_regionkey AS r,
+  _s3.c_custkey AS k,
+  _s3.o_custkey AS c,
+  _s3.o_orderkey AS oid,
+  _s3.running,
+  _s3.inner_total,
+  SUM(_s3.o_totalprice) OVER () AS outer_total
+FROM tpch.region AS region
+CROSS JOIN _s3 AS _s3
+WHERE
+  region.r_regionkey <= 1

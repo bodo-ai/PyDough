@@ -1,19 +1,18 @@
-WITH _t0 AS (
+WITH _s1 AS (
   SELECT
-    customer.c_custkey,
-    orders.o_custkey,
-    orders.o_orderkey,
-    SUM(orders.o_totalprice) OVER (PARTITION BY customer.c_custkey) AS total
-  FROM tpch.customer AS customer
-  JOIN tpch.orders AS orders
-    ON orders.o_custkey <= 2
+    o_custkey,
+    o_orderkey,
+    SUM(o_totalprice) OVER () AS total
+  FROM tpch.orders
   WHERE
-    customer.c_custkey <= 2
+    o_custkey <= 2
 )
 SELECT
-  c_custkey AS k,
-  o_orderkey AS oid,
-  total
-FROM _t0
+  customer.c_custkey AS k,
+  _s1.o_orderkey AS oid,
+  _s1.total
+FROM tpch.customer AS customer
+JOIN _s1 AS _s1
+  ON _s1.o_custkey = customer.c_custkey
 WHERE
-  c_custkey = o_custkey
+  customer.c_custkey <= 2
