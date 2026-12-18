@@ -1,0 +1,6 @@
+ROOT(columns=[('lname', r_name), ('rname', rname), ('lsum', lsum), ('rsum', rsum)], orderings=[])
+ JOIN(condition=True:bool, type=INNER, cardinality=PLURAL_ACCESS, reverse_cardinality=PLURAL_ACCESS, columns={'lsum': t0.lsum, 'r_name': t0.r_name, 'rname': t1.r_name, 'rsum': t1.rsum})
+  PROJECT(columns={'lsum': RELSUM(args=[r_regionkey], partition=[], order=[(r_regionkey):asc_last], cumulative=True), 'r_name': r_name})
+   SCAN(table=tpch.REGION, columns={'r_name': r_name, 'r_regionkey': r_regionkey})
+  PROJECT(columns={'r_name': r_name, 'rsum': RELSUM(args=[r_regionkey], partition=[], order=[(r_regionkey):asc_last], cumulative=True)})
+   SCAN(table=tpch.REGION, columns={'r_name': r_name, 'r_regionkey': r_regionkey})

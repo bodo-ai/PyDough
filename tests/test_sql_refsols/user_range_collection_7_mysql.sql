@@ -1,10 +1,14 @@
 WITH _s3 AS (
   SELECT
-    l_orderkey,
-    SUM(l_extendedprice) AS sum_l_extendedprice
-  FROM tpch.LINEITEM
+    ANY_VALUE(ORDERS.o_orderdate) AS anything_o_orderdate,
+    SUM(LINEITEM.l_extendedprice) AS sum_l_extendedprice
+  FROM tpch.ORDERS AS ORDERS
+  JOIN tpch.LINEITEM AS LINEITEM
+    ON LINEITEM.l_orderkey = ORDERS.o_orderkey
+  WHERE
+    ORDERS.o_custkey = 1
   GROUP BY
-    1
+    LINEITEM.l_orderkey
 ), _s5 AS (
   SELECT
     COALESCE(SUM(_s3.sum_l_extendedprice), 0) AS sum_order_total,
@@ -17,11 +21,8 @@ WITH _s3 AS (
     ROW(1996),
     ROW(1997),
     ROW(1998)) AS years_2(y)
-  JOIN tpch.ORDERS AS ORDERS
-    ON ORDERS.o_custkey = 1
-    AND years_2.y >= EXTRACT(YEAR FROM CAST(ORDERS.o_orderdate AS DATETIME))
   JOIN _s3 AS _s3
-    ON ORDERS.o_orderkey = _s3.l_orderkey
+    ON years_2.y >= EXTRACT(YEAR FROM CAST(_s3.anything_o_orderdate AS DATETIME))
   GROUP BY
     2
 )

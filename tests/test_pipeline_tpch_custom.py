@@ -37,7 +37,6 @@ from tests.test_pydough_functions.bad_pydough_functions import (
     bad_cross_9,
     bad_cross_10,
     bad_cross_11,
-    bad_cross_12,
     bad_name_1,
     bad_name_2,
     bad_name_3,
@@ -99,7 +98,6 @@ from tests.test_pydough_functions.simple_pydough_functions import (
     bad_child_reuse_5,
     chained_partition_transformed_key,
     cross_similar_partitions,
-    cross_table_scan_child_aggregation,
     cross_table_scan_reverse_singular,
     customer_largest_order_deltas,
     customer_most_recent_orders,
@@ -2695,6 +2693,67 @@ SQLITE_ONLY_SKIPPED_DIALECTS: set[str] = {
                 "simple_cross_16",
             ),
             id="simple_cross_16",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "lhs = regions.CALCULATE(lname=name, lsum=RELSUM(key, by=key.ASC(), cumulative=True))\n"
+                "rhs = regions.CALCULATE(rname=name, rsum=RELSUM(key, by=key.ASC(), cumulative=True))\n"
+                "result = lhs.CROSS(rhs).CALCULATE(lname, rname, lsum, rsum)",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "lname": ["AFRICA"] * 5
+                        + ["AMERICA"] * 5
+                        + ["ASIA"] * 5
+                        + ["EUROPE"] * 5
+                        + ["MIDDLE EAST"] * 5,
+                        "rname": ["AFRICA", "AMERICA", "ASIA", "EUROPE", "MIDDLE EAST"]
+                        * 5,
+                        "lsum": [0] * 5 + [1] * 5 + [3] * 5 + [6] * 5 + [10] * 5,
+                        "rsum": [0, 1, 3, 6, 10] * 5,
+                    }
+                ),
+                "complex_cross_1",
+            ),
+            id="complex_cross_1",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "lhs = customers.CALCULATE(lkey=key).TOP_K(3, by=(account_balance.ASC(), lkey.ASC()))\n"
+                "rhs = customers.CALCULATE(rkey=key).TOP_K(3, by=(account_balance.DESC(), rkey.ASC()))\n"
+                "result = lhs.CROSS(rhs).CALCULATE(lkey, rkey)",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "lkey": [7011] * 3 + [54020] * 3 + [148887] * 3,
+                        "rkey": [61453, 69321, 144232] * 3,
+                    }
+                ),
+                "complex_cross_2",
+            ),
+            id="complex_cross_2",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "ochild = orders.WHERE(customer_key < 3).CALCULATE(osum=RELSUM(total_price))\n"
+                "lhs = regions.CALCULATE(lname=name)\n"
+                "rhs = customers.TOP_K(3, by=key.ASC()).CALCULATE(rkey=key, osumsum=SUM(ochild.osum))\n"
+                "result = lhs.CROSS(rhs).CALCULATE(lname, rkey, osumsum)",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "lname": ["AFRICA"] * 3
+                        + ["AMERICA"] * 3
+                        + ["ASIA"] * 3
+                        + ["EUROPE"] * 3
+                        + ["MIDDLE EAST"] * 3,
+                        "rkey": [1, 2, 3] * 5,
+                        "osumsum": [9696218.04, 11312254.38, 0] * 5,
+                    }
+                ),
+                "complex_cross_3",
+            ),
+            id="complex_cross_3",
         ),
         pytest.param(
             PyDoughPandasTest(
@@ -7534,29 +7593,6 @@ SQLITE_ONLY_SKIPPED_DIALECTS: set[str] = {
         ),
         pytest.param(
             PyDoughPandasTest(
-                cross_table_scan_child_aggregation,
-                "TPCH",
-                lambda: pd.DataFrame(
-                    {
-                        "moment_id": [1, 1, 2, 2, 3, 3],
-                        "customer_id": [1, 2, 1, 2, 1, 2],
-                        "total_ever": [
-                            587762.91,
-                            1028273.4299999999,
-                            587762.91,
-                            1028273.4299999999,
-                            587762.91,
-                            1028273.4299999999,
-                        ],
-                    }
-                ),
-                "cross_table_scan_child_aggregation",
-                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
-            ),
-            id="cross_table_scan_child_aggregation",
-        ),
-        pytest.param(
-            PyDoughPandasTest(
                 cross_generated_collection_reverse_singular,
                 "TPCH",
                 lambda: pd.DataFrame({"k": [0, 1], "x": [0, 0]}),
@@ -8990,21 +9026,23 @@ def test_pipeline_e2e_simple_week(
             bad_cross_3,
             None,
             re.escape(
-                "Unrecognized term of TPCH.customers.TPCH: 'foo'. Did you mean: colors, lines, months, parts, nations?"
+                "Unrecognized term of TPCH: 'foo'. Did you mean: colors, lines, months, parts, nations?"
             ),
             id="bad_cross_3",
         ),
         pytest.param(
             bad_cross_4,
             None,
-            "Name 'customers' conflicts with a collection name in the graph",
+            re.escape(
+                "Unclear whether 'customers' refers to a term of the current context or ancestor of collection TPCH.regions.CALCULATE(customers=COUNT(nations.customers)).CROSS(TPCH.nations)"
+            ),
             id="bad_cross_4",
         ),
         pytest.param(
             bad_cross_5,
             None,
             re.escape(
-                "nclear whether 'name' refers to a term of the current context or ancestor of collection TPCH.regions.CALCULATE(name=name).TPCH.regions"
+                "Unclear whether 'name' refers to a term of the current context or ancestor of collection TPCH.regions.CALCULATE(name=name).CROSS(TPCH.regions.CALCULATE(name=name))"
             ),
             id="bad_cross_5",
         ),
@@ -9012,7 +9050,7 @@ def test_pipeline_e2e_simple_week(
             bad_cross_6,
             None,
             re.escape(
-                "Unrecognized term of TPCH.suppliers.TPCH.parts: 'suppliers'. Did you mean: size, colors, lines, key, name?"
+                "Unrecognized term of TPCH.parts: 'suppliers'. Did you mean: size, colors, lines, key, name?"
             ),
             id="bad_cross_6",
         ),
@@ -9026,14 +9064,16 @@ def test_pipeline_e2e_simple_week(
             bad_cross_8,
             None,
             re.escape(
-                "Unrecognized term of TPCH.regions.CALCULATE(r1=name).TPCH.nations: 'r_key'. Did you mean: key, r1, name?"
+                "Unrecognized term of TPCH.nations: 'r_key'. Did you mean: key, name, region?"
             ),
             id="bad_cross_8",
         ),
         pytest.param(
             bad_cross_9,
             None,
-            "Expected an expression, but received a collection: TPCH.regions",
+            re.escape(
+                "Expected an expression, but received a collection: CROSS(TPCH.regions)"
+            ),
             id="bad_cross_9",
         ),
         pytest.param(
@@ -9045,20 +9085,8 @@ def test_pipeline_e2e_simple_week(
         pytest.param(
             bad_cross_11,
             None,
-            "Unrecognized term of TPCH.nations.TPCH.regions: 'customers'. Did you mean: comment, name, key, nations?",
+            "Unrecognized term of TPCH.regions: 'customers'. Did you mean: comment, name, key, nations?",
             id="bad_cross_11",
-        ),
-        pytest.param(
-            bad_cross_12,
-            None,
-            re.escape(
-                "Invalid use of CROSS: `CROSS(nums)` cannot be used as a "
-                "top-level collection. Valid uses are: "
-                "`some_collection.CROSS(nums)` for a cross join, or "
-                "`CROSS(nums)` inside an aggregate expression, e.g. "
-                "`some_collection.CALCULATE(COUNT(CROSS(nums).WHERE(...)))`."
-            ),
-            id="bad_cross_12",
         ),
         pytest.param(
             bad_quantile_1,

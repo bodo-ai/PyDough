@@ -1,0 +1,6 @@
+ROOT(columns=[('lkey', c_custkey), ('rkey', rkey)], orderings=[])
+ JOIN(condition=True:bool, type=INNER, cardinality=PLURAL_ACCESS, reverse_cardinality=PLURAL_ACCESS, columns={'c_custkey': t0.c_custkey, 'rkey': t1.c_custkey})
+  LIMIT(limit=3:numeric, columns={'c_custkey': c_custkey}, orderings=[(c_acctbal):asc_first, (c_custkey):asc_first])
+   SCAN(table=tpch.CUSTOMER, columns={'c_acctbal': c_acctbal, 'c_custkey': c_custkey})
+  LIMIT(limit=3:numeric, columns={'c_custkey': c_custkey}, orderings=[(c_acctbal):desc_last, (c_custkey):asc_first])
+   SCAN(table=tpch.CUSTOMER, columns={'c_acctbal': c_acctbal, 'c_custkey': c_custkey})

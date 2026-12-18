@@ -1,0 +1,242 @@
+{
+  "pydough": "result = (TPCH.CALCULATE(a='foo').CROSS(TPCH.CALCULATE(b='bar').CROSS(TPCH.CALCULATE(c='fizz'))).CROSS(TPCH.CALCULATE(d='buzz').CROSS(TPCH.CALCULATE(e='foobar')).CROSS(TPCH.CALCULATE(f='fizzbuzz').CROSS(TPCH.CALCULATE(g='yay')))).CALCULATE(a, b, c, d, e, f, g))",
+  "explain_output": {
+    "error": false,
+    "query_summary": "Pairs every 'CALCULATE(a='foo')' row with every 'CALCULATE(b='bar').CROSS(CALCULATE(c='fizz'))' row, selecting a, b, c, d, e, f, g.",
+    "steps": [
+      {
+        "order": 1,
+        "type": "GlobalContext",
+        "description": "Entry point: the graph-level context.",
+        "debug": {
+          "available_terms": {
+            "expressions": [],
+            "collections": [
+              "colors",
+              "customers",
+              "lines",
+              "months",
+              "nations",
+              "order_priorities",
+              "orders",
+              "parts",
+              "regions",
+              "suppliers",
+              "supply_records"
+            ]
+          }
+        },
+        "notes": []
+      },
+      {
+        "order": 2,
+        "type": "Calculate",
+        "description": "Adds computed expressions to the collection.",
+        "terms": [
+          "a"
+        ],
+        "term_details": {
+          "a": {
+            "kind": "Literal",
+            "text": "'foo'",
+            "value": "foo",
+            "data_type": "string"
+          }
+        },
+        "debug": {
+          "available_terms": {
+            "expressions": [
+              "a"
+            ],
+            "collections": [
+              "colors",
+              "customers",
+              "lines",
+              "months",
+              "nations",
+              "order_priorities",
+              "orders",
+              "parts",
+              "regions",
+              "suppliers",
+              "supply_records"
+            ]
+          }
+        },
+        "notes": []
+      },
+      {
+        "order": 3,
+        "type": "Cross",
+        "description": "CROSS joins the current context with the right-hand collection.",
+        "left": "CALCULATE(a='foo')",
+        "right": "CALCULATE(b='bar').CROSS(CALCULATE(c='fizz'))",
+        "debug": {
+          "available_terms": {
+            "expressions": [
+              "a",
+              "b",
+              "c"
+            ],
+            "collections": [
+              "colors",
+              "customers",
+              "lines",
+              "months",
+              "nations",
+              "order_priorities",
+              "orders",
+              "parts",
+              "regions",
+              "suppliers",
+              "supply_records"
+            ]
+          }
+        },
+        "notes": [
+          "Each row pairs a row from 'TPCH' with a row from 'TPCH'. Right-side expressions are accessible in the CROSS context; left-side terms defined with CALCULATE may also be accessible from the parent context."
+        ]
+      },
+      {
+        "order": 4,
+        "type": "Cross",
+        "description": "CROSS joins the current context with the right-hand collection.",
+        "left": "CALCULATE(a='foo').CROSS(CALCULATE(b='bar').CROSS(CALCULATE(c='fizz')))",
+        "right": "CALCULATE(d='buzz').CROSS(CALCULATE(e='foobar')).CROSS(CALCULATE(f='fizzbuzz').CROSS(CALCULATE(g='yay')))",
+        "debug": {
+          "available_terms": {
+            "expressions": [
+              "a",
+              "b",
+              "c",
+              "d",
+              "e",
+              "f",
+              "g"
+            ],
+            "collections": [
+              "colors",
+              "customers",
+              "lines",
+              "months",
+              "nations",
+              "order_priorities",
+              "orders",
+              "parts",
+              "regions",
+              "suppliers",
+              "supply_records"
+            ]
+          }
+        },
+        "notes": [
+          "Each row pairs a row from 'TPCH' with a row from 'TPCH'. Right-side expressions are accessible in the CROSS context; left-side terms defined with CALCULATE may also be accessible from the parent context."
+        ]
+      },
+      {
+        "order": 5,
+        "type": "Calculate",
+        "description": "Adds computed expressions to the collection.",
+        "terms": [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e",
+          "f",
+          "g"
+        ],
+        "term_details": {
+          "a": {
+            "kind": "Reference",
+            "term_name": "a"
+          },
+          "b": {
+            "kind": "Reference",
+            "term_name": "b"
+          },
+          "c": {
+            "kind": "Reference",
+            "term_name": "c"
+          },
+          "d": {
+            "kind": "Reference",
+            "term_name": "d"
+          },
+          "e": {
+            "kind": "Reference",
+            "term_name": "e"
+          },
+          "f": {
+            "kind": "Reference",
+            "term_name": "f"
+          },
+          "g": {
+            "kind": "Reference",
+            "term_name": "g"
+          }
+        },
+        "debug": {
+          "available_terms": {
+            "expressions": [
+              "a",
+              "b",
+              "c",
+              "d",
+              "e",
+              "f",
+              "g"
+            ],
+            "collections": [
+              "colors",
+              "customers",
+              "lines",
+              "months",
+              "nations",
+              "order_priorities",
+              "orders",
+              "parts",
+              "regions",
+              "suppliers",
+              "supply_records"
+            ]
+          }
+        },
+        "notes": []
+      }
+    ],
+    "schema": {
+      "source_collection": null,
+      "available_expressions": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f",
+        "g"
+      ],
+      "output_columns": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f",
+        "g"
+      ],
+      "column_types": {
+        "a": "string",
+        "b": "string",
+        "c": "string",
+        "d": "string",
+        "e": "string",
+        "f": "string",
+        "g": "string"
+      },
+      "ordering": [],
+      "limit": null
+    }
+  },
+  "explain_output_md": "nested_global_cross_variables.md"
+}

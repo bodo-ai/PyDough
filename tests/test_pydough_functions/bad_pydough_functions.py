@@ -502,7 +502,9 @@ def bad_cross_3():
 
 def bad_cross_4():
     # Reason it is bad: name collision
-    return regions.CALCULATE(customers=COUNT(nations.customers)).CROSS(customers)
+    return (
+        regions.CALCULATE(customers=COUNT(nations.customers)).CROSS(nations).customers
+    )
 
 
 def bad_cross_5():
@@ -543,13 +545,6 @@ def bad_cross_11():
     # Reason it is bad: `customers` is a sub-collection of `nations`,
     # not `regions`
     return nations.CROSS(regions).CALCULATE(n=COUNT(customers))
-
-
-def bad_cross_12():
-    # Reason it is bad: CROSS with a user-generated collection without
-    # a left-hand side collection
-    nums = pydough.range_collection("nums", "num", 5)
-    return CROSS(nums)
 
 
 # Tests for the GETPART function

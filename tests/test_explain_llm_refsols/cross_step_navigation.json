@@ -1,0 +1,126 @@
+{
+  "pydough": "result = regions.nations.CROSS(lines.order)",
+  "explain_output": {
+    "error": false,
+    "query_summary": "Pairs every 'regions.nations' row with every 'lines.order' row, then navigates to 'nations'.",
+    "steps": [
+      {
+        "order": 1,
+        "type": "GlobalContext",
+        "description": "Entry point: the graph-level context.",
+        "debug": {
+          "available_terms": {
+            "expressions": [],
+            "collections": [
+              "colors",
+              "customers",
+              "lines",
+              "months",
+              "nations",
+              "order_priorities",
+              "orders",
+              "parts",
+              "regions",
+              "suppliers",
+              "supply_records"
+            ]
+          }
+        },
+        "notes": []
+      },
+      {
+        "order": 2,
+        "type": "TableCollection",
+        "description": "Accesses the 'regions' collection.",
+        "collection": "regions",
+        "debug": {
+          "available_terms": {
+            "expressions": [
+              "comment",
+              "key",
+              "name"
+            ],
+            "collections": [
+              "nations"
+            ]
+          }
+        },
+        "notes": []
+      },
+      {
+        "order": 3,
+        "type": "SubCollection",
+        "description": "Traverses the 'nations' relationship from 'regions' to 'nations'.",
+        "property": "nations",
+        "from_collection": "regions",
+        "to_collection": "nations",
+        "debug": {
+          "available_terms": {
+            "expressions": [
+              "comment",
+              "key",
+              "name",
+              "region_key"
+            ],
+            "collections": [
+              "customers",
+              "region",
+              "suppliers"
+            ]
+          }
+        },
+        "notes": []
+      },
+      {
+        "order": 4,
+        "type": "Cross",
+        "description": "CROSS joins the current context with the right-hand collection.",
+        "left": "regions.nations",
+        "right": "lines.order",
+        "debug": {
+          "available_terms": {
+            "expressions": [
+              "clerk",
+              "comment",
+              "customer_key",
+              "key",
+              "order_date",
+              "order_priority",
+              "order_status",
+              "ship_priority",
+              "total_price"
+            ],
+            "collections": [
+              "customer",
+              "lines",
+              "order_month",
+              "priority"
+            ]
+          }
+        },
+        "notes": [
+          "Each row pairs a row from 'nations' with a row from 'order'. Right-side expressions are accessible in the CROSS context; left-side terms defined with CALCULATE may also be accessible from the parent context."
+        ]
+      }
+    ],
+    "schema": {
+      "source_collection": "regions",
+      "available_expressions": [
+        "clerk",
+        "comment",
+        "customer_key",
+        "key",
+        "order_date",
+        "order_priority",
+        "order_status",
+        "ship_priority",
+        "total_price"
+      ],
+      "output_columns": [],
+      "column_types": {},
+      "ordering": [],
+      "limit": null
+    }
+  },
+  "explain_output_md": "cross_step_navigation.md"
+}

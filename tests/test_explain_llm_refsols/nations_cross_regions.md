@@ -1,6 +1,6 @@
 ## Key Facts
 
-- **Source collection:** `regions`
+- **Source collection:** `nations`
 - **Limit:** none
 - **Data filters:** none
 
@@ -23,16 +23,16 @@ Accesses the 'nations' collection.
 
 ### Step 3 — Cross
 
-CROSS join: every row of 'nations' paired with every row of 'regions'.
+CROSS joins the current context with the right-hand collection.
 
 - Left: `nations`
 - Right: `regions`
 
-> Each row now represents a unique combination of 'nations' × 'regions'. After CROSS, only 'regions' terms are directly accessible as expressions; 'nations' terms were available before the CROSS.
+> Each row pairs a row from 'nations' with a row from 'regions'. Right-side expressions are accessible in the CROSS context; left-side terms defined with CALCULATE may also be accessible from the parent context.
 
 ## Schema
 
-- **Source collection:** `regions`
+- **Source collection:** `nations`
 - **Output columns:** _(none)_
 - **Ordering:** _(none)_
 - **Limit:** _(none)_
