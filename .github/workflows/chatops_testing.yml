@@ -22,7 +22,8 @@ name: ChatOps PR Testing
 # without understanding the risk, and read the diff before commenting.
 #
 # Usage (any comment on a PR; targets are space- or comma-separated,
-# and can be freely combined, e.g. "/ok-to-test sf, s3"):
+# and can be freely combined, e.g. "/ok-to-test sf, s3"). The main
+# non-dialect suite (ci) always runs too, so "/ok-to-test sf" runs ci + sf:
 #   /ok-to-test            -> everything below, including the main
 #                              non-dialect suite (same as "[run ci]"
 #                              in pr_testing.yml)
@@ -38,6 +39,37 @@ name: ChatOps PR Testing
 on:
   issue_comment:
     types: [created]
+
+# Reporting back to the PR. issue_comment runs are attached to the default
+# branch's latest commit, not to the PR, so nothing they produce shows up on
+# the PR page. The "mark-pending" and "report-to-pr" jobs below fix that by
+# posting commit statuses on the PR head SHA:
+#   - "ChatOps / <suite>" for every suite that was requested, and
+#   - the required "Main Python Tests (3.x)" checks, which reflect the
+#     suites run in that run (always ci, plus whatever was requested): green
+#     if all of them passed, red if any failed. Suites that weren't requested
+#     are ignored.
+#
+# SUITES maps each test job id to its display name and the /ok-to-test
+# targets that select it. Keep it in sync when adding or removing a suite
+# (and add the new job to report-to-pr's "needs").
+env:
+  SUITES: >-
+    {
+      "run-python-tests":          {"name": "Main Python Tests",            "flags": ["all", "ci"]},
+      "run-sf-defog-daily-update": {"name": "Snowflake DEFOG Daily Update", "flags": ["all", "dialects", "sf"]},
+      "run-sf-tests":              {"name": "Snowflake Tests",              "flags": ["all", "dialects", "sf"]},
+      "run-trino-tests":           {"name": "Trino Tests",                  "flags": ["all", "dialects", "trino"]},
+      "run-mysql-tests":           {"name": "MySQL Tests",                  "flags": ["all", "dialects", "mysql"]},
+      "run-postgres-tests":        {"name": "Postgres Tests",               "flags": ["all", "dialects", "postgres"]},
+      "run-oracle-tests":          {"name": "Oracle Tests",                 "flags": ["all", "dialects", "oracle"]},
+      "run-databricks-tests":      {"name": "Databricks Tests",             "flags": ["all", "dialects", "databricks"]},
+      "run-sf-masked-tests":       {"name": "Masked Snowflake Tests",       "flags": ["all", "sf_masked"]},
+      "run-s3-tests":              {"name": "S3 datasets Tests",            "flags": ["all", "s3"]},
+      "run-bodosql-tests":         {"name": "BodoSQL Tests",                "flags": ["all", "dialects", "bodosql"]},
+      "run-duckdb-tests":          {"name": "DuckDB Tests",                 "flags": ["all", "dialects", "duckdb"]}
+    }
+  REQUIRED_CONTEXTS: '["Main Python Tests (3.11)", "Main Python Tests (3.12)", "Main Python Tests (3.13)"]'
 
 jobs:
   authorize:
@@ -111,6 +143,12 @@ jobs:
               return;
             }
 
+            // The main suite (ci) is mandatory: it runs with every
+            // /ok-to-test, whatever else was asked for.
+            if (!requested.includes("all") && !requested.includes("ci")) {
+              requested.push("ci");
+            }
+
             for (const t of requested) {
               core.setOutput(`run-${t}`, "true");
             }
@@ -147,6 +185,10 @@ jobs:
     needs: [authorize]
     if: needs.authorize.outputs.proceed == 'true' && (needs.authorize.outputs.run-all == 'true' || needs.authorize.outputs.run-ci == 'true')
     runs-on: ubuntu-latest
+    # This job runs untrusted PR code, so keep its token read-only. The
+    # status reporting happens in the separate jobs around it.
+    permissions:
+      contents: read
     strategy:
       matrix:
         python-version: ["3.11", "3.12", "3.13"]
@@ -174,6 +216,37 @@ jobs:
 
       - name: Run Tests
         run: uv run pytest tests/ -m "not (snowflake or mysql or postgres or sf_masked or s3 or bodosql or oracle or trino or databricks or duckdb)" -rs
+
+  mark-pending:
+    name: Mark requested suites pending on PR
+    needs: [authorize]
+    if: needs.authorize.outputs.proceed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      statuses: write
+    steps:
+      - uses: actions/github-script@v7
+        env:
+          SHA: ${{ needs.authorize.outputs.sha }}
+          AUTH: ${{ toJSON(needs.authorize.outputs) }}
+        with:
+          script: |
+            const suites = JSON.parse(process.env.SUITES);
+            const required = JSON.parse(process.env.REQUIRED_CONTEXTS);
+            const auth = JSON.parse(process.env.AUTH);
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const isRequested = (s) => s.flags.some((f) => auth[`run-${f}`] === "true");
+            const post = (ctx, description) => github.rest.repos.createCommitStatus({
+              owner: context.repo.owner, repo: context.repo.repo, sha: process.env.SHA,
+              state: "pending", context: ctx, description, target_url: runUrl,
+            });
+
+            for (const s of Object.values(suites)) {
+              if (isRequested(s)) await post(`ChatOps / ${s.name}`, "Running via /ok-to-test");
+            }
+            // Hold the required checks while this run is in progress, so the
+            // PR can't be merged until report-to-pr posts the final result.
+            for (const ctx of required) await post(ctx, "Running via /ok-to-test");
 
   run-sf-defog-daily-update:
     name: Run Snowflake DEFOG Daily Update
@@ -312,3 +385,67 @@ jobs:
     with:
       python-versions: '["3.11", "3.12", "3.13"]'
       ref: ${{ needs.authorize.outputs.sha }}
+
+  report-to-pr:
+    name: Report results to PR
+    needs:
+      - authorize
+      - run-python-tests
+      - run-sf-defog-daily-update
+      - run-sf-tests
+      - run-trino-tests
+      - run-mysql-tests
+      - run-postgres-tests
+      - run-oracle-tests
+      - run-databricks-tests
+      - run-sf-masked-tests
+      - run-s3-tests
+      - run-bodosql-tests
+      - run-duckdb-tests
+    if: always() && needs.authorize.outputs.proceed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      statuses: write
+    steps:
+      - uses: actions/github-script@v7
+        env:
+          SHA: ${{ needs.authorize.outputs.sha }}
+          NEEDS: ${{ toJSON(needs) }}
+        with:
+          script: |
+            const suites = JSON.parse(process.env.SUITES);
+            const required = JSON.parse(process.env.REQUIRED_CONTEXTS);
+            const needs = JSON.parse(process.env.NEEDS);
+            const auth = needs.authorize.outputs;
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const post = (ctx, state, description) => github.rest.repos.createCommitStatus({
+              owner: context.repo.owner, repo: context.repo.repo, sha: process.env.SHA,
+              state, context: ctx, description: description.slice(0, 140), target_url: runUrl,
+            });
+
+            const failed = [];
+            for (const [jobId, s] of Object.entries(suites)) {
+              if (!s.flags.some((f) => auth[`run-${f}`] === "true")) continue;
+              if (!needs[jobId]) {
+                core.setFailed(`${jobId} is in SUITES but missing from report-to-pr's needs`);
+                failed.push(s.name);
+                continue;
+              }
+              // success | failure | cancelled | skipped. A requested suite that
+              // was skipped (e.g. Snowflake Tests after the DEFOG update failed)
+              // never ran, so it counts as a failure too.
+              const result = needs[jobId].result;
+              const state = result === "success" ? "success" : result === "failure" ? "failure" : "error";
+              if (state !== "success") failed.push(s.name);
+              await post(`ChatOps / ${s.name}`, state, `/ok-to-test: ${result}`);
+            }
+
+            if (failed.length > 0) {
+              for (const ctx of required) {
+                await post(ctx, "failure", `Blocked by /ok-to-test failures: ${failed.join(", ")}`);
+              }
+            } else {
+              for (const ctx of required) {
+                await post(ctx, "success", "All /ok-to-test suites in this run passed");
+              }
+            }
