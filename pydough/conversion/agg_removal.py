@@ -10,6 +10,7 @@ import pydough.pydough_operators as pydop
 from pydough.relational import (
     Aggregate,
     CallExpression,
+    ColumnReference,
     EmptySingleton,
     Explode,
     Filter,
@@ -285,16 +286,27 @@ def aggregation_uniqueness_helper(
             node._input, input_uniqueness = aggregation_uniqueness_helper(node.input)
             agg_keys: frozenset[str] = frozenset(node.keys)
             output_uniqueness: set[frozenset[str]] = {agg_keys}
-            # Translate the input's uniqueness through the grouping keys:
-            # non-empty means the keys already match a known-unique set of
-            # the input, so the aggregation is redundant.
-            if bubble_uniqueness(input_uniqueness, node.keys, None):
-                node = delete_aggregation(node)
-                # If deleting the aggregation, then the uniqueness of the
-                # input is propagated through the new projection.
-                output_uniqueness = bubble_uniqueness(
-                    input_uniqueness, node.columns, None
-                )
+            # #674: uniqueness is a property of the input columns, so the keys
+            # must be compared by the columns they reference, not by their
+            # output names. A key whose output name only happens to match a
+            # unique input column (e.g. renamed by a CALCULATE) does not group
+            # by that column, so the aggregation is not redundant. Only direct
+            # column references prove the grouping key: a computed key expression
+            # can map distinct unique rows to the same group.
+            key_inputs: frozenset[str] = frozenset(
+                key.name
+                for key in node.keys.values()
+                if isinstance(key, ColumnReference)
+            )
+            for unique_set in input_uniqueness:
+                if key_inputs.issuperset(unique_set):
+                    node = delete_aggregation(node)
+                    # If deleting the aggregation, then the uniqueness of the
+                    # input is propagated through the new projection.
+                    output_uniqueness = bubble_uniqueness(
+                        input_uniqueness, node.columns, None
+                    )
+                    break
 
             if isinstance(node, Aggregate):
                 # If the aggregation was not deleted, attempt to rewrite
