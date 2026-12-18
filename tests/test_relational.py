@@ -23,6 +23,7 @@ from pydough.relational import (
     RelationalNode,
     RelationalRoot,
     Scan,
+    SqlQueryScan,
 )
 from pydough.types import BooleanType, NumericType, StringType
 from tests.testing_utilities import (
@@ -137,6 +138,24 @@ def test_scan_to_string(scan_node: Scan, output: str) -> None:
             ),
             False,
             id="different_nodes",
+        ),
+        pytest.param(
+            Scan("SELECT 1 AS a", {"a": make_relational_column_reference("a")}),
+            SqlQueryScan("SELECT 1 AS a", {"a": make_relational_column_reference("a")}),
+            False,
+            id="table_scan_then_sql_query_scan",
+        ),
+        pytest.param(
+            SqlQueryScan("SELECT 1 AS a", {"a": make_relational_column_reference("a")}),
+            Scan("SELECT 1 AS a", {"a": make_relational_column_reference("a")}),
+            False,
+            id="sql_query_scan_then_table_scan",
+        ),
+        pytest.param(
+            SqlQueryScan("SELECT 1 AS a", {"a": make_relational_column_reference("a")}),
+            SqlQueryScan("SELECT 1 AS a", {"a": make_relational_column_reference("a")}),
+            True,
+            id="matching_sql_query_scans",
         ),
     ],
 )
@@ -1642,6 +1661,54 @@ def test_join_to_string(join: Join, output: str) -> None:
             ),
             False,
             id="different_nodes",
+        ),
+        pytest.param(
+            Join(
+                [
+                    Scan("SELECT 1 AS a", {"a": make_relational_column_reference("a")}),
+                    build_simple_scan(),
+                ],
+                LiteralExpression(True, BooleanType()),
+                JoinType.INNER,
+                {},
+            ),
+            Join(
+                [
+                    SqlQueryScan(
+                        "SELECT 1 AS a", {"a": make_relational_column_reference("a")}
+                    ),
+                    build_simple_scan(),
+                ],
+                LiteralExpression(True, BooleanType()),
+                JoinType.INNER,
+                {},
+            ),
+            False,
+            id="table_scan_then_sql_query_scan",
+        ),
+        pytest.param(
+            Join(
+                [
+                    SqlQueryScan(
+                        "SELECT 1 AS a", {"a": make_relational_column_reference("a")}
+                    ),
+                    build_simple_scan(),
+                ],
+                LiteralExpression(True, BooleanType()),
+                JoinType.INNER,
+                {},
+            ),
+            Join(
+                [
+                    Scan("SELECT 1 AS a", {"a": make_relational_column_reference("a")}),
+                    build_simple_scan(),
+                ],
+                LiteralExpression(True, BooleanType()),
+                JoinType.INNER,
+                {},
+            ),
+            False,
+            id="sql_query_scan_then_table_scan",
         ),
     ],
 )
