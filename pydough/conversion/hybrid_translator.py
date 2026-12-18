@@ -1396,6 +1396,27 @@ class HybridTranslator:
         tree._agg_keys = agg_keys
         tree._general_join_condition = general_join_cond
 
+    def make_cross_tree(self, node: Cross) -> HybridTree:
+        """
+        Converts a CROSS node into the HybridTree format.
+
+        Args:
+            `node`: the CROSS node to be converted.
+
+        Returns:
+            The HybridTree representation of the CROSS node.
+        """
+        child_tree: HybridTree = self.make_hybrid_tree(node.child, None, False)
+        cross: HybridCross = HybridCross(child_tree, node.child)
+        result: HybridTree = HybridTree(
+            cross, dict.fromkeys(child_tree.ancestral_mapping, 0)
+        )
+        # Add a dummy no-op after the CROSS to ensure a
+        # buffer in the max_steps for other children.
+        result.add_operation(HybridNoop(result.pipeline[-1]))
+        result.add_child(child_tree, ConnectionType.SINGULAR_ONLY_MATCH, 0, 1)
+        return result
+
     def make_hybrid_tree(
         self,
         node: PyDoughCollectionQDAG,
@@ -1609,19 +1630,7 @@ class HybridTranslator:
                 hybrid = self.make_hybrid_tree(
                     node.ancestor_context, parent, is_aggregate
                 )
-                child_tree: HybridTree = self.make_hybrid_tree(node.child, None, False)
-                cross: HybridCross = HybridCross(child_tree, node.child)
-                successor_hybrid = HybridTree(
-                    cross, dict.fromkeys(child_tree.ancestral_mapping, 0)
-                )
-                # Add a dummy no-op after the CROSS to ensure a
-                # buffer in the max_steps for other children.
-                successor_hybrid.add_operation(
-                    HybridNoop(successor_hybrid.pipeline[-1])
-                )
-                successor_hybrid.add_child(
-                    child_tree, ConnectionType.SINGULAR_ONLY_MATCH, 0, 1
-                )
+                successor_hybrid = self.make_cross_tree(node)
                 hybrid.add_successor(successor_hybrid)
                 return successor_hybrid
             case PyDoughUserGeneratedCollectionQDag():
@@ -1751,21 +1760,7 @@ class HybridTranslator:
                         # a separate top-level computation (hybrid tree).
                         successor_hybrid = HybridTree(HybridRoot(), {})
                     case Cross():
-                        child_tree = self.make_hybrid_tree(
-                            node.child_access.child, None, False
-                        )
-                        cross = HybridCross(child_tree, node.child_access.child)
-                        successor_hybrid = HybridTree(
-                            cross, dict.fromkeys(child_tree.ancestral_mapping, 0)
-                        )
-                        # Add a dummy no-op after the CROSS to ensure a
-                        # buffer in the max_steps for other children.
-                        successor_hybrid.add_operation(
-                            HybridNoop(successor_hybrid.pipeline[-1])
-                        )
-                        successor_hybrid.add_child(
-                            child_tree, ConnectionType.SINGULAR_ONLY_MATCH, 0, 1
-                        )
+                        successor_hybrid = self.make_cross_tree(node.child_access)
                     case PyDoughUserGeneratedCollectionQDag():
                         # A user-generated collection is a special case of a collection
                         # access that is not a sub-collection, but rather a user-defined
