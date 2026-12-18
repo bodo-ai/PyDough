@@ -66,13 +66,13 @@ class Cross(ChildOperator):
     @property
     def child(self) -> PyDoughCollectionQDAG:
         """
-        The input collection that is being partitioned.
+        The input collection that is being crossed.
         """
         return self._child
 
     @property
     def key(self) -> str:
-        return f"{self.ancestor_context.key}.PARTITION({self.child.key})"
+        return f"{self.ancestor_context.key}.CROSS({self.child.key})"
 
     @property
     def calc_terms(self) -> set[str]:
