@@ -869,8 +869,10 @@ class HybridTree:
                 if not start_operation.user_collection.collection.always_exists():
                     return False
             case HybridCross():
-                # Cross nodes always exist
-                pass
+                # For cross nodes, verify the data being cross joined with
+                # always exists.
+                if not start_operation.child.always_exists():
+                    return False
             case _:
                 raise NotImplementedError(
                     f"Invalid start of pipeline: {start_operation.__class__.__name__}"
