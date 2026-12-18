@@ -45,11 +45,8 @@ We welcome contributions from everyone! To get started:
   - The SQL/relational plans are compared against generated reference files, regenerate them with `PYDOUGH_UPDATE_TESTS=1` rather than writing them by hand.
   - The test name in the entry (matching its `pytest.param` id) is used to name the generated reference files, so it must not reuse an existing name.
   - This generates new SQL/relational reference files alongside the test, check those in too.
+  Also, see `AGENTS.md` for details.
 
-  Also, see `CLAUDE.md` for details.
-- Commit messages must include `[run ci]` (or `[run all]`) to trigger CI on your PR — without it, GitHub Actions won't run the tests. 
-  - `[run ci]` runs only the core suite; 
-  - `[run all]` also runs every dialect-specific job (Snowflake, Trino, MySQL, Postgres, Oracle, Databricks, DuckDB, BodoSQL), so use `[run all]` when your change could affect dialect-specific SQL generation.
 - To run a single test locally:
   ```bash
   uv run pytest tests/test_pipeline_tpch_custom.py -k "test_name"
@@ -66,15 +63,19 @@ We welcome contributions from everyone! To get started:
   ```bash
   uv run pytest tests/ -m "not (snowflake or mysql or postgres or sf_masked or s3 or bodosql or oracle or trino or databricks or duckdb)" -rs
   ```
-- After an intentional change to generated SQL/relational output, regenerate the reference files with `PYDOUGH_UPDATE_TESTS=1 uv run pytest -svvW ignore tests`, then actually review that the changes are correct. A green run after regeneration doesn't by itself confirm the new output is correct (see `CLAUDE.md` for the verification steps).
+- After an intentional change to generated SQL/relational output, regenerate the reference files with `PYDOUGH_UPDATE_TESTS=1 uv run pytest -svvW ignore tests`, then actually review that the changes are correct. A green run after regeneration doesn't by itself confirm the new output is correct (see `AGENTS.md` for the verification steps).
 
 ### Pull Requests
 
 To submit a pull request:
 1. Ensure your changes align with the project's style and conventions.
+   - AI tools are fine to use, but you're responsible for every line: understand it, test it, and be able to explain it in review. PRs that are clearly AI-generated without that understanding (can't answer review questions, untested, doesn't match the repo's patterns) will be closed without review.
 2. Write clear commit messages and provide context for your changes in the pull request description.
+   - Commit messages must include `[run ci]` to trigger CI on your PR, without it GitHub Actions won't run the tests.
+     - If your PR is from a fork, the credential-requiring dialect tests won't run automatically, a maintainer will trigger those manually as needed once the PR is reviewed.
 3. Reference any related issues (e.g., "Closes #123").
 4. Be responsive to feedback during the review process.
+   - If a PR has requested changes and gets no response from the author for a week, a maintainer may take over the PR or open a new one to get the fix in.
 
 ## Community Support
 

@@ -30,6 +30,7 @@ from tests.test_pydough_functions.simple_pydough_functions import (
     n_orders_first_day,
     orders_versus_first_orders,
     partition_as_child,
+    partition_equality_name,
     region_orders_from_nations_richest,
     regional_first_order_best_line_part,
     richest_customer_per_region,
@@ -1066,6 +1067,22 @@ from tests.test_pydough_functions.user_collections import (
             marks=pytest.mark.skip(
                 "(gh #548) Skipping until PyDough supports accessing subcollections from an EXPLODE operator."
             ),
+        ),
+        pytest.param(
+            partition_equality_name,
+            """
+┌─── TPCH
+└─┬─ Calculate[n_a=COUNT($1), n_b=COUNT($2)]
+  ├─┬─ AccessChild
+  │ └─┬─ Partition[name='a', by=order_priority]
+  │   └─┬─ AccessChild
+  │     └─── TableCollection[orders]
+  └─┬─ AccessChild
+    └─┬─ Partition[name='b', by=order_priority]
+      └─┬─ AccessChild
+        └─── TableCollection[orders]
+          """,
+            id="partition_equality_name",
         ),
     ],
 )

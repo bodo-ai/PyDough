@@ -8051,6 +8051,65 @@ SQLITE_ONLY_SKIPPED_DIALECTS: set[str] = {
         ),
         pytest.param(
             PyDoughPandasTest(
+                "result = (\n"
+                "   customers.CALCULATE(\n"
+                "      n_nationkey=JOIN_STRINGS(' - ', nation.name, nation.region.name),\n"
+                "   )\n"
+                "   .PARTITION(name='groups', by=n_nationkey)\n"
+                "   .CALCULATE(n_nationkey, n_customers=COUNT(customers))\n"
+                "   .TOP_K(5, by=n_nationkey.ASC())\n"
+                ")",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "n_nationkey": [
+                            "ALGERIA - AFRICA",
+                            "ARGENTINA - AMERICA",
+                            "BRAZIL - AMERICA",
+                            "CANADA - AMERICA",
+                            "CHINA - ASIA",
+                        ],
+                        "n_customers": [5925, 5975, 5999, 6020, 6024],
+                    }
+                ),
+                "agg_join_transpose_key_collision_1",
+                order_sensitive=True,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
+            ),
+            id="agg_join_transpose_key_collision_1",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "result = (\n"
+                "   lines.CALCULATE(\n"
+                "      o_orderkey=JOIN_STRINGS('-', order.order_priority, order.order_status),\n"
+                "   )\n"
+                "   .PARTITION(name='groups', by=o_orderkey)\n"
+                "   .CALCULATE(o_orderkey, n=COUNT(lines), q=SUM(lines.quantity))\n"
+                "   .TOP_K(5, by=o_orderkey.ASC())\n"
+                ")",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "o_orderkey": [
+                            "1-URGENT-F",
+                            "1-URGENT-O",
+                            "1-URGENT-P",
+                            "2-HIGH-F",
+                            "2-HIGH-O",
+                        ],
+                        "n": [581258, 583070, 37253, 581949, 582675],
+                        "q": [14841668, 14867390, 947555, 14848782, 14876006],
+                    }
+                ),
+                "agg_join_transpose_key_collision_2",
+                order_sensitive=True,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
+            ),
+            id="agg_join_transpose_key_collision_2",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
                 duplicate_window_partition_keys,
                 "TPCH",
                 lambda: pd.DataFrame(
