@@ -1,0 +1,314 @@
+name: ChatOps PR Testing
+
+# Lets a maintainer comment "/ok-to-test [target]" on a PR to run test
+# jobs against that PR's current head commit, mirroring the "[run ...]"
+# commit-message tags in pr_testing.yml. Most of these jobs need repo
+# secrets (Snowflake, Trino, MySQL, Postgres, Oracle, Databricks, masked
+# Snowflake, S3); bodosql and duckdb don't, but are included anyway so
+# "/ok-to-test dialects" always means the same thing here as it does in
+# pr_testing.yml's "[run dialects]" tag.
+#
+# Why this exists: a `pull_request` run triggered from a fork never
+# receives repo secrets, so commit-message tags like "[run sf]" can't
+# unlock the secret-requiring jobs on a fork PR. This workflow instead
+# runs on `issue_comment`, which always executes in the base repo's
+# context (and therefore has secrets) no matter where the PR branch
+# lives.
+#
+# Security: commenting here runs CI with real credentials against
+# whatever the PR's head commit currently is, which may be unreviewed
+# fork code. Only a commenter with write/admin access can trigger it
+# (enforced in the "authorize" job below) -- do not relax that check
+# without understanding the risk, and read the diff before commenting.
+#
+# Usage (any comment on a PR; targets are space- or comma-separated,
+# and can be freely combined, e.g. "/ok-to-test sf, s3"):
+#   /ok-to-test            -> everything below, including the main
+#                              non-dialect suite (same as "[run ci]"
+#                              in pr_testing.yml)
+#   /ok-to-test ci          -> just the main non-dialect Python suite
+#   /ok-to-test dialects    -> sf, trino, mysql, postgres, oracle,
+#                              databricks, bodosql, duckdb
+#   /ok-to-test sf | trino | mysql | postgres | oracle | databricks
+#                              -> pick any one (or combine several)
+#   /ok-to-test bodosql | duckdb
+#   /ok-to-test sf_masked
+#   /ok-to-test s3
+
+on:
+  issue_comment:
+    types: [created]
+
+jobs:
+  authorize:
+    name: Parse & Authorize Command
+    if: github.event.issue.pull_request != null
+    runs-on: ubuntu-latest
+    outputs:
+      proceed: ${{ steps.check.outputs.proceed }}
+      sha: ${{ steps.pr.outputs.sha }}
+      run-all: ${{ steps.check.outputs.run-all }}
+      run-ci: ${{ steps.check.outputs.run-ci }}
+      run-dialects: ${{ steps.check.outputs.run-dialects }}
+      run-sf: ${{ steps.check.outputs.run-sf }}
+      run-trino: ${{ steps.check.outputs.run-trino }}
+      run-mysql: ${{ steps.check.outputs.run-mysql }}
+      run-postgres: ${{ steps.check.outputs.run-postgres }}
+      run-oracle: ${{ steps.check.outputs.run-oracle }}
+      run-databricks: ${{ steps.check.outputs.run-databricks }}
+      run-sf_masked: ${{ steps.check.outputs.run-sf_masked }}
+      run-s3: ${{ steps.check.outputs.run-s3 }}
+      run-bodosql: ${{ steps.check.outputs.run-bodosql }}
+      run-duckdb: ${{ steps.check.outputs.run-duckdb }}
+    steps:
+      - name: Parse command and check permission
+        id: check
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const targets = ["all", "ci", "dialects", "sf", "trino", "mysql",
+                              "postgres", "oracle", "databricks",
+                              "sf_masked", "s3", "bodosql", "duckdb"];
+            for (const t of targets) {
+              core.setOutput(`run-${t}`, "false");
+            }
+            core.setOutput("proceed", "false");
+
+            const lines = (context.payload.comment.body || "").split(/\r?\n/);
+            let matched = false;
+            let rawTargets;
+            for (const line of lines) {
+              const m = line.trim().match(/^\/ok-to-test(?:\s+(.+))?$/);
+              if (m) {
+                matched = true;
+                rawTargets = m[1];
+                break;
+              }
+            }
+            core.setOutput("matched", matched ? "true" : "false");
+            if (!matched) {
+              core.info("Comment is not an /ok-to-test command, skipping.");
+              return;
+            }
+            const requested = rawTargets
+              ? rawTargets.split(/[\s,]+/).map((s) => s.toLowerCase()).filter(Boolean)
+              : ["all"];
+            const invalid = requested.filter((t) => !targets.includes(t));
+            if (invalid.length > 0) {
+              core.warning(`Unrecognized /ok-to-test target(s): ${invalid.join(", ")}`);
+              return;
+            }
+
+            const commenter = context.payload.comment.user.login;
+            const perm = await github.rest.repos.getCollaboratorPermissionLevel({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              username: commenter,
+            });
+            const level = perm.data.permission; // admin|write|read|none
+            if (!["admin", "write"].includes(level)) {
+              core.warning(`${commenter} has '${level}' permission; running tests needs write access or higher.`);
+              return;
+            }
+
+            for (const t of requested) {
+              core.setOutput(`run-${t}`, "true");
+            }
+            core.setOutput("proceed", "true");
+
+      - name: Resolve PR head SHA
+        id: pr
+        if: steps.check.outputs.proceed == 'true'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const pr = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: context.issue.number,
+            });
+            core.setOutput("sha", pr.data.head.sha);
+
+      - name: React to comment
+        if: steps.check.outputs.matched == 'true'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const proceed = "${{ steps.check.outputs.proceed }}" === "true";
+            await github.rest.reactions.createForIssueComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              comment_id: context.payload.comment.id,
+              content: proceed ? "rocket" : "-1",
+            });
+
+  run-python-tests:
+    name: Main Python Tests
+    needs: [authorize]
+    if: needs.authorize.outputs.proceed == 'true' && (needs.authorize.outputs.run-all == 'true' || needs.authorize.outputs.run-ci == 'true')
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.authorize.outputs.sha }}
+
+      - name: Setup Python ${{ matrix.python-version }}
+        id: setup-python
+        uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.0.1
+        with:
+          version: "0.6.0"
+
+      - name: Download TPCH DB
+        run: ./demos/setup_tpch.sh ./tpch.db
+
+      - name: Run Ruff
+        run: uv run ruff check .
+
+      - name: Run Tests
+        run: uv run pytest tests/ -m "not (snowflake or mysql or postgres or sf_masked or s3 or bodosql or oracle or trino or databricks or duckdb)" -rs
+
+  run-sf-defog-daily-update:
+    name: Run Snowflake DEFOG Daily Update
+    needs: [authorize]
+    if: needs.authorize.outputs.proceed == 'true' && (needs.authorize.outputs.run-all == 'true' || needs.authorize.outputs.run-dialects == 'true' || needs.authorize.outputs.run-sf == 'true')
+    uses: ./.github/workflows/defog_daily_update.yml
+    secrets:
+      SF_USERNAME: ${{ secrets.SF_USERNAME }}
+      SF_ACCOUNT: ${{ secrets.SF_ACCOUNT }}
+      SF_PRIVATE_KEY: ${{ secrets.SF_PRIVATE_KEY }}
+      SF_PRIVATE_KEY_PASSPHRASE: ${{ secrets.SF_PRIVATE_KEY_PASSPHRASE }}
+    with:
+      ref: ${{ needs.authorize.outputs.sha }}
+
+  run-sf-tests:
+    name: Snowflake Tests
+    needs: [run-sf-defog-daily-update, authorize]
+    if: needs.authorize.outputs.proceed == 'true' && (needs.authorize.outputs.run-all == 'true' || needs.authorize.outputs.run-dialects == 'true' || needs.authorize.outputs.run-sf == 'true')
+    uses: ./.github/workflows/sf_testing.yml
+    secrets:
+      SF_USERNAME: ${{ secrets.SF_USERNAME }}
+      SF_ACCOUNT: ${{ secrets.SF_ACCOUNT }}
+      SF_PRIVATE_KEY: ${{ secrets.SF_PRIVATE_KEY }}
+      SF_PRIVATE_KEY_PASSPHRASE: ${{ secrets.SF_PRIVATE_KEY_PASSPHRASE }}
+    with:
+      python-versions: '["3.11", "3.12", "3.13"]'
+      ref: ${{ needs.authorize.outputs.sha }}
+
+  run-trino-tests:
+    name: Trino Tests
+    needs: [authorize]
+    if: needs.authorize.outputs.proceed == 'true' && (needs.authorize.outputs.run-all == 'true' || needs.authorize.outputs.run-dialects == 'true' || needs.authorize.outputs.run-trino == 'true')
+    uses: ./.github/workflows/trino_testing.yml
+    secrets:
+      MYSQL_USERNAME: ${{ secrets.MYSQL_USERNAME }}
+      MYSQL_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
+      POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+      MONGO_USER: ${{ secrets.MONGO_USER }}
+      MONGO_PASSWORD: ${{ secrets.MONGO_PASSWORD }}
+    with:
+      python-versions: '["3.11", "3.12", "3.13"]'
+      ref: ${{ needs.authorize.outputs.sha }}
+
+  run-mysql-tests:
+    name: MySQL Tests
+    needs: [authorize]
+    if: needs.authorize.outputs.proceed == 'true' && (needs.authorize.outputs.run-all == 'true' || needs.authorize.outputs.run-dialects == 'true' || needs.authorize.outputs.run-mysql == 'true')
+    uses: ./.github/workflows/mysql_testing.yml
+    secrets:
+      MYSQL_USERNAME: ${{ secrets.MYSQL_USERNAME }}
+      MYSQL_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
+    with:
+      python-versions: '["3.11", "3.12", "3.13"]'
+      ref: ${{ needs.authorize.outputs.sha }}
+
+  run-postgres-tests:
+    name: Postgres Tests
+    needs: [authorize]
+    if: needs.authorize.outputs.proceed == 'true' && (needs.authorize.outputs.run-all == 'true' || needs.authorize.outputs.run-dialects == 'true' || needs.authorize.outputs.run-postgres == 'true')
+    uses: ./.github/workflows/postgres_testing.yml
+    secrets:
+      POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+    with:
+      python-versions: '["3.11", "3.12", "3.13"]'
+      ref: ${{ needs.authorize.outputs.sha }}
+
+  run-oracle-tests:
+    name: Oracle Tests
+    needs: [authorize]
+    if: needs.authorize.outputs.proceed == 'true' && (needs.authorize.outputs.run-all == 'true' || needs.authorize.outputs.run-dialects == 'true' || needs.authorize.outputs.run-oracle == 'true')
+    uses: ./.github/workflows/oracle_testing.yml
+    secrets:
+      ORACLE_PASSWORD: ${{ secrets.ORACLE_PASSWORD }}
+    with:
+      python-versions: '["3.11", "3.12", "3.13"]'
+      ref: ${{ needs.authorize.outputs.sha }}
+
+  run-databricks-tests:
+    name: Databricks Tests
+    needs: [authorize]
+    if: needs.authorize.outputs.proceed == 'true' && (needs.authorize.outputs.run-all == 'true' || needs.authorize.outputs.run-dialects == 'true' || needs.authorize.outputs.run-databricks == 'true')
+    uses: ./.github/workflows/databricks_testing.yml
+    secrets:
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+      DATABRICKS_HTTP_PATH: ${{ secrets.DATABRICKS_HTTP_PATH }}
+      DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+    with:
+      python-versions: '["3.11", "3.12", "3.13"]'
+      ref: ${{ needs.authorize.outputs.sha }}
+
+  run-sf-masked-tests:
+    name: Masked Snowflake Tests
+    needs: [authorize]
+    if: needs.authorize.outputs.proceed == 'true' && (needs.authorize.outputs.run-all == 'true' || needs.authorize.outputs.run-sf_masked == 'true')
+    uses: ./.github/workflows/sf_masked_testing.yml
+    secrets:
+      SF_FULL_USERNAME: ${{ secrets.SF_FULL_USERNAME }}
+      SF_FULL_PASSWORD: ${{ secrets.SF_FULL_PASSWORD }}
+      SF_PARTIAL_USERNAME: ${{ secrets.SF_PARTIAL_USERNAME }}
+      SF_PARTIAL_PASSWORD: ${{ secrets.SF_PARTIAL_PASSWORD }}
+      SF_NONE_USERNAME: ${{ secrets.SF_NONE_USERNAME }}
+      SF_NONE_PASSWORD: ${{ secrets.SF_NONE_PASSWORD }}
+      SF_MASKED_ACCOUNT: ${{ secrets.SF_MASKED_ACCOUNT }}
+      PYDOUGH_MASK_SERVER_PATH: ${{ secrets.PYDOUGH_MASK_SERVER_PATH }}
+    with:
+      python-versions: '["3.11", "3.12", "3.13"]'
+      ref: ${{ needs.authorize.outputs.sha }}
+
+  run-s3-tests:
+    name: S3 datasets Tests
+    needs: [authorize]
+    if: needs.authorize.outputs.proceed == 'true' && (needs.authorize.outputs.run-all == 'true' || needs.authorize.outputs.run-s3 == 'true')
+    uses: ./.github/workflows/s3_testing.yml
+    secrets:
+      READ_LLM_FIXTURES_ROLE: ${{ secrets.READ_LLM_FIXTURES_ROLE }}
+    with:
+      python-versions: '["3.11", "3.12", "3.13"]'
+      ref: ${{ needs.authorize.outputs.sha }}
+
+  run-bodosql-tests:
+    name: BodoSQL Tests
+    needs: [authorize]
+    if: needs.authorize.outputs.proceed == 'true' && (needs.authorize.outputs.run-all == 'true' || needs.authorize.outputs.run-dialects == 'true' || needs.authorize.outputs.run-bodosql == 'true')
+    uses: ./.github/workflows/bodosql_testing.yml
+    with:
+      python-versions: '["3.11", "3.12", "3.13"]'
+      ref: ${{ needs.authorize.outputs.sha }}
+
+  run-duckdb-tests:
+    name: DuckDB Tests
+    needs: [authorize]
+    if: needs.authorize.outputs.proceed == 'true' && (needs.authorize.outputs.run-all == 'true' || needs.authorize.outputs.run-dialects == 'true' || needs.authorize.outputs.run-duckdb == 'true')
+    uses: ./.github/workflows/duckdb_testing.yml
+    with:
+      python-versions: '["3.11", "3.12", "3.13"]'
+      ref: ${{ needs.authorize.outputs.sha }}
