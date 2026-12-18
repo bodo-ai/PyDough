@@ -302,6 +302,7 @@ from tests.test_pydough_functions.user_collections import (
 
 from .conftest import tpch_custom_test_data_dialect_replacements
 from .testing_utilities import (
+    SQLITE_ONLY_SKIPPED_DIALECTS,
     PyDoughPandasTest,
     get_day_of_week,
     get_start_of_week,
@@ -309,10 +310,6 @@ from .testing_utilities import (
     harmonize_types,
     run_e2e_error_test,
 )
-
-SQLITE_ONLY_SKIPPED_DIALECTS: set[str] = {
-    dialect.name for dialect in DatabaseDialect if dialect != DatabaseDialect.SQLITE
-}
 
 
 @pytest.fixture(

@@ -85,6 +85,12 @@ from pydough.unqualified import (
 # for a graph based on it.
 graph_fetcher = Callable[[str], GraphMetadata]
 
+# Value for `PyDoughPandasTest.skipped_dialects` that runs a test only on
+# SQLite.
+SQLITE_ONLY_SKIPPED_DIALECTS: set[str] = {
+    dialect.name for dialect in DatabaseDialect if dialect != DatabaseDialect.SQLITE
+}
+
 
 @contextmanager
 def temp_env_override(env_vars: dict[str, str | None]):
