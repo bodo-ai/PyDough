@@ -469,6 +469,69 @@ def cross_tpch_range_lhs():
     return lhs.CROSS(rhs).CALCULATE(i, oid, r, tot)
 
 
+def cross_tpch_rhs_child_count():
+    lhs = nations.WHERE(key <= 1).CALCULATE(nk=key)
+    rhs = customers.WHERE(key <= 2).CALCULATE(ck=key, n=COUNT(orders))
+    return lhs.CROSS(rhs).CALCULATE(nk, ck, n)
+
+
+def cross_tpch_rhs_child_sum():
+    lhs = nations.WHERE(key <= 1).CALCULATE(nk=key)
+    rhs = customers.WHERE(key <= 2).CALCULATE(ck=key, total=SUM(orders.total_price))
+    return lhs.CROSS(rhs).CALCULATE(nk, ck, total)
+
+
+def cross_tpch_rhs_child_global_window():
+    ranked = orders.WHERE(customer_key <= 2).CALCULATE(t=RELSUM(total_price))
+    rhs = customers.WHERE(key <= 2).CALCULATE(ck=key, total=SUM(ranked.t))
+    lhs = nations.WHERE(key <= 1).CALCULATE(nk=key)
+    return lhs.CROSS(rhs).CALCULATE(nk, ck, total)
+
+
+def cross_tpch_rhs_child_top_k():
+    lhs = customers.WHERE(key <= 2).CALCULATE(k=key)
+    rhs = nations.WHERE(key <= 1).CALCULATE(
+        nk=key, top_total=SUM(customers.TOP_K(5, by=key.ASC()).account_balance)
+    )
+    return lhs.CROSS(rhs).CALCULATE(k, nk, top_total)
+
+
+def cross_tpch_range_rhs_window():
+    lhs = customers.WHERE(key <= 2).CALCULATE(k=key)
+    rhs = pydough.range_collection("rng", "i", 1, 4).CALCULATE(
+        i, rank=RANKING(by=i.ASC()), running=RELSUM(i, by=i.ASC(), cumulative=True)
+    )
+    return lhs.CROSS(rhs).CALCULATE(k, i, rank, running)
+
+
+def cross_tpch_overwritten_rhs_property():
+    lhs = customers.WHERE(key <= 2).CALCULATE(k=key)
+    rhs = (
+        orders.WHERE(customer_key <= 2)
+        .CALCULATE(oid=key, amount=total_price)
+        .CALCULATE(oid, amount=amount + 100)
+    )
+    return lhs.CROSS(rhs).CALCULATE(k, oid, amount)
+
+
+def cross_tpch_overwritten_rhs_column():
+    lhs = regions.WHERE(key <= 1).CALCULATE(rk=key)
+    rhs = nations.WHERE(key <= 2).CALCULATE(nk=key, name=LOWER(name))
+    return lhs.CROSS(rhs).CALCULATE(rk, nk, name)
+
+
+def cross_tpch_empty_lhs():
+    lhs = customers.WHERE(key < 0).CALCULATE(k=key)
+    rhs = orders.WHERE(customer_key <= 2).CALCULATE(oid=key)
+    return lhs.CROSS(rhs).CALCULATE(k, oid)
+
+
+def cross_tpch_empty_rhs():
+    lhs = customers.WHERE(key <= 2).CALCULATE(k=key)
+    rhs = orders.WHERE(customer_key < 0).CALCULATE(oid=key)
+    return lhs.CROSS(rhs).CALCULATE(k, oid)
+
+
 def cross_tpch_table_scan_child_aggregation():
     """
     Tests that aggregating a child collection after a CROSS between two

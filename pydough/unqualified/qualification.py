@@ -1369,8 +1369,8 @@ class Qualifier:
         # Now build a new GlobalContext to use as the root.
         new_root = GlobalContext(self.graph)
 
-        # Qualify the child collection with the (augmented) parent as its
-        # context.
+        # Qualify the child collection with the new root as its context so the
+        # two sides are qualified independently of each other.
         qualified_child: PyDoughCollectionQDAG = self.qualify_collection(
             unqualified_child,
             new_root,

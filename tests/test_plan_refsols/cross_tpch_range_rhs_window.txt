@@ -1,0 +1,6 @@
+ROOT(columns=[('k', c_custkey), ('i', i), ('rank', rank), ('running', running)], orderings=[])
+ JOIN(condition=True:bool, type=INNER, cardinality=PLURAL_ACCESS, reverse_cardinality=PLURAL_ACCESS, columns={'c_custkey': t0.c_custkey, 'i': t1.i, 'rank': t1.rank, 'running': t1.running})
+  FILTER(condition=c_custkey <= 2:numeric, columns={'c_custkey': c_custkey})
+   SCAN(table=tpch.CUSTOMER, columns={'c_custkey': c_custkey})
+  PROJECT(columns={'i': i, 'rank': RANKING(args=[], partition=[], order=[(i):asc_last]), 'running': RELSUM(args=[i], partition=[], order=[(i):asc_last], cumulative=True)})
+   GENERATED_TABLE(RangeCollection('rng', i=range(1, 4)))

@@ -391,7 +391,16 @@ def _build_table_collection_step(node: TableCollection, order: int) -> dict:
 
 
 def _build_cross_step(node: Cross, order: int) -> dict:
-    """Describe the full collection expressions on both sides of the join."""
+    """
+    Describe the full collection expressions on both sides of the join.
+
+    Args:
+        `node`: the ``Cross`` QDAG node.
+        `order`: 1-based position of this step in the execution chain.
+
+    Returns:
+        A step dict with ``type="Cross"``.
+    """
 
     def input_text(collection: PyDoughCollectionQDAG) -> str:
         if isinstance(collection, GlobalContext):

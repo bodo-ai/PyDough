@@ -7,6 +7,7 @@ import pytest
 import tests.test_pydough_functions.cross_test_functions as queries
 from pydough.database_connectors import DatabaseContext, DatabaseDialect
 from tests.test_pydough_functions.cross_outputs import (
+    cross_tpch_empty_lhs_output,
     cross_tpch_explicit_per_after_join_output,
     cross_tpch_filter_after_rhs_window_output,
     cross_tpch_filtered_product_partition_output,
@@ -17,9 +18,16 @@ from tests.test_pydough_functions.cross_outputs import (
     cross_tpch_nested_global_windows_output,
     cross_tpch_nested_partition_windows_output,
     cross_tpch_nested_per_inner_lhs_output,
+    cross_tpch_overwritten_rhs_column_output,
+    cross_tpch_overwritten_rhs_property_output,
     cross_tpch_post_cross_window_output,
     cross_tpch_post_cross_window_per_lhs_ancestor_output,
     cross_tpch_range_lhs_output,
+    cross_tpch_range_rhs_window_output,
+    cross_tpch_rhs_child_count_output,
+    cross_tpch_rhs_child_global_window_output,
+    cross_tpch_rhs_child_sum_output,
+    cross_tpch_rhs_child_top_k_output,
     cross_tpch_rhs_filter_after_global_window_output,
     cross_tpch_rhs_partition_aggregate_output,
     cross_tpch_rhs_top_k_after_window_output,
@@ -368,6 +376,89 @@ from .testing_utilities import (
                 "cross_tpch_range_lhs",
             ),
             id="cross_tpch_range_lhs",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                queries.cross_tpch_rhs_child_count,
+                "TPCH",
+                cross_tpch_rhs_child_count_output,
+                "cross_tpch_rhs_child_count",
+            ),
+            id="cross_tpch_rhs_child_count",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                queries.cross_tpch_rhs_child_sum,
+                "TPCH",
+                cross_tpch_rhs_child_sum_output,
+                "cross_tpch_rhs_child_sum",
+            ),
+            id="cross_tpch_rhs_child_sum",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                queries.cross_tpch_rhs_child_global_window,
+                "TPCH",
+                cross_tpch_rhs_child_global_window_output,
+                "cross_tpch_rhs_child_global_window",
+            ),
+            id="cross_tpch_rhs_child_global_window",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                queries.cross_tpch_rhs_child_top_k,
+                "TPCH",
+                cross_tpch_rhs_child_top_k_output,
+                "cross_tpch_rhs_child_top_k",
+            ),
+            id="cross_tpch_rhs_child_top_k",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                queries.cross_tpch_range_rhs_window,
+                "TPCH",
+                cross_tpch_range_rhs_window_output,
+                "cross_tpch_range_rhs_window",
+            ),
+            id="cross_tpch_range_rhs_window",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                queries.cross_tpch_overwritten_rhs_property,
+                "TPCH",
+                cross_tpch_overwritten_rhs_property_output,
+                "cross_tpch_overwritten_rhs_property",
+            ),
+            id="cross_tpch_overwritten_rhs_property",
+            marks=pytest.mark.skip("CROSS exports bypass RHS renamings"),
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                queries.cross_tpch_overwritten_rhs_column,
+                "TPCH",
+                cross_tpch_overwritten_rhs_column_output,
+                "cross_tpch_overwritten_rhs_column",
+            ),
+            id="cross_tpch_overwritten_rhs_column",
+            marks=pytest.mark.skip("CROSS exports bypass RHS renamings"),
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                queries.cross_tpch_empty_lhs,
+                "TPCH",
+                cross_tpch_empty_lhs_output,
+                "cross_tpch_empty_lhs",
+            ),
+            id="cross_tpch_empty_lhs",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                queries.cross_tpch_empty_rhs,
+                "TPCH",
+                cross_tpch_empty_lhs_output,
+                "cross_tpch_empty_rhs",
+            ),
+            id="cross_tpch_empty_rhs",
         ),
     ],
 )

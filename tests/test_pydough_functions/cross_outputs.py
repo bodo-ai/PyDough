@@ -3,6 +3,7 @@
 import pandas as pd
 
 __all__ = [
+    "cross_tpch_empty_lhs_output",
     "cross_tpch_explicit_per_after_join_output",
     "cross_tpch_filter_after_rhs_window_output",
     "cross_tpch_filtered_product_partition_output",
@@ -13,9 +14,16 @@ __all__ = [
     "cross_tpch_nested_global_windows_output",
     "cross_tpch_nested_partition_windows_output",
     "cross_tpch_nested_per_inner_lhs_output",
+    "cross_tpch_overwritten_rhs_column_output",
+    "cross_tpch_overwritten_rhs_property_output",
     "cross_tpch_post_cross_window_output",
     "cross_tpch_post_cross_window_per_lhs_ancestor_output",
     "cross_tpch_range_lhs_output",
+    "cross_tpch_range_rhs_window_output",
+    "cross_tpch_rhs_child_count_output",
+    "cross_tpch_rhs_child_global_window_output",
+    "cross_tpch_rhs_child_sum_output",
+    "cross_tpch_rhs_child_top_k_output",
     "cross_tpch_rhs_filter_after_global_window_output",
     "cross_tpch_rhs_partition_aggregate_output",
     "cross_tpch_rhs_top_k_after_window_output",
@@ -558,3 +566,100 @@ def cross_tpch_table_scan_child_aggregation_output() -> pd.DataFrame:
             ],
         }
     )
+
+
+def cross_tpch_rhs_child_count_output() -> pd.DataFrame:
+    """
+    Expected output for the `rhs_child_count` test using the TPC-H dataset.
+    """
+    return pd.DataFrame(
+        [(nk, ck, n) for nk in NATION_KEYS for ck, n in [(1, 6), (2, 7)]],
+        columns=["nk", "ck", "n"],
+    )
+
+
+def cross_tpch_rhs_child_sum_output() -> pd.DataFrame:
+    """
+    Expected output for the `rhs_child_sum` test using the TPC-H dataset.
+    """
+    return pd.DataFrame(
+        [(nk, ck, CUSTOMER_TOTALS[ck]) for nk in NATION_KEYS for ck in CUSTOMER_KEYS],
+        columns=["nk", "ck", "total"],
+    )
+
+
+def cross_tpch_rhs_child_global_window_output() -> pd.DataFrame:
+    """
+    Expected output for the `rhs_child_global_window` test
+    using the TPC-H dataset.
+    """
+    return pd.DataFrame(
+        [(nk, ck, RHS_TOTAL * n) for nk in NATION_KEYS for ck, n in [(1, 6), (2, 7)]],
+        columns=["nk", "ck", "total"],
+    )
+
+
+def cross_tpch_rhs_child_top_k_output() -> pd.DataFrame:
+    """
+    Expected output for the `rhs_child_top_k` test using the TPC-H dataset.
+    """
+    return pd.DataFrame(
+        [
+            (k, nk, total)
+            for k in CUSTOMER_KEYS
+            for nk, total in [(0, 0.0), (1, 7498.12)]
+        ],
+        columns=["k", "nk", "top_total"],
+    )
+
+
+def cross_tpch_range_rhs_window_output() -> pd.DataFrame:
+    """
+    Expected output for the `range_rhs_window` test using the TPC-H dataset.
+    """
+    return pd.DataFrame(
+        [
+            (k, i, i, running)
+            for k in CUSTOMER_KEYS
+            for i, running in [(1, 1), (2, 3), (3, 6)]
+        ],
+        columns=["k", "i", "rank", "running"],
+    )
+
+
+def cross_tpch_overwritten_rhs_property_output() -> pd.DataFrame:
+    """
+    Expected output for the `overwritten_rhs_property` test
+    using the TPC-H dataset.
+    """
+    return pd.DataFrame(
+        [
+            (k, oid, amount + 100)
+            for k in CUSTOMER_KEYS
+            for _, oid, amount, *_ in ORDERS
+        ],
+        columns=["k", "oid", "amount"],
+    )
+
+
+def cross_tpch_overwritten_rhs_column_output() -> pd.DataFrame:
+    """
+    Expected output for the `overwritten_rhs_column` test
+    using the TPC-H dataset.
+    """
+    return pd.DataFrame(
+        [
+            (rk, nk, name)
+            for rk in REGION_KEYS
+            for nk, name in [(0, "algeria"), (1, "argentina"), (2, "brazil")]
+        ],
+        columns=["rk", "nk", "name"],
+    )
+
+
+def cross_tpch_empty_lhs_output() -> pd.DataFrame:
+    """
+    Expected output for the `empty_lhs` and `empty_rhs` tests
+    using the TPC-H dataset.
+    """
+    return pd.DataFrame(columns=["k", "oid"])

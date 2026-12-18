@@ -1,0 +1,6 @@
+ROOT(columns=[('k', c_custkey), ('oid', o_orderkey), ('amount', o_totalprice)], orderings=[])
+ JOIN(condition=True:bool, type=INNER, cardinality=PLURAL_ACCESS, reverse_cardinality=PLURAL_ACCESS, columns={'c_custkey': t0.c_custkey, 'o_orderkey': t1.o_orderkey, 'o_totalprice': t1.o_totalprice})
+  FILTER(condition=c_custkey <= 2:numeric, columns={'c_custkey': c_custkey})
+   SCAN(table=tpch.CUSTOMER, columns={'c_custkey': c_custkey})
+  FILTER(condition=o_custkey <= 2:numeric, columns={'o_orderkey': o_orderkey, 'o_totalprice': o_totalprice})
+   SCAN(table=tpch.ORDERS, columns={'o_custkey': o_custkey, 'o_orderkey': o_orderkey, 'o_totalprice': o_totalprice})
