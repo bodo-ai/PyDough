@@ -233,7 +233,6 @@ CROSS_WINDOW_FAILURES = {
     queries.cross_rhs_window_per_customer,
     queries.cross_rhs_partition_aggregate,
     queries.cross_rhs_lhs_filter_after_window,
-    queries.cross_rhs_filter_before_global_window,
     queries.cross_rhs_filter_after_global_window,
     queries.cross_rhs_top_k_before_window,
     queries.cross_rhs_top_k_after_window,
@@ -404,7 +403,7 @@ def cross_case(
             lambda: pd.DataFrame(RUNNING_ROWS, columns=RUNNING_COLUMNS),
         ),
         cross_case(
-            queries.cross_rhs_filter_before_global_window,
+            queries.cross_filter_before_global_window,
             lambda: pd.DataFrame(
                 [(c, oid, CUSTOMER_TOTALS[c]) for c, oid, *_ in ORDERS],
                 columns=["k", "oid", "total"],
@@ -531,9 +530,6 @@ def test_pipeline_until_sql_tpch(
     update_tests: bool,
 ) -> None:
     """Compare generated SQLite SQL with the checked-in snapshot."""
-    # Only the SQL snapshot fails for this case.
-    if cross_pipeline_test_data.test_name == "cross_tpch_rhs_lhs_filter_before_window":
-        pytest.skip(CROSS_SKIP_REASON)
     file_path = get_sql_test_filename(
         cross_pipeline_test_data.test_name, sqlite_tpch_db_context.dialect
     )
