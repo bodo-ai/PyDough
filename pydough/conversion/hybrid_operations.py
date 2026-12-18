@@ -562,10 +562,17 @@ class HybridExplode(HybridOperation):
 
 class HybridCross(HybridOperation):
     """
-    Class for HybridOperation corresponding to the CROSS operator.
+    Class for HybridOperation corresponding to a CROSS operation, combining
+    the parent context with a child subtree.
     """
 
     def __init__(self, child: "HybridTree", qdag_context: PyDoughCollectionQDAG):
+        """
+        Args:
+            `child`: the hybrid tree representing the right-hand collection.
+            `qdag_context`: the QDAG node for the right-hand collection,
+            used to determine its accessible expression terms.
+        """
         self.child: HybridTree = child
 
         # Build up all of the pinned terms from the entire child.

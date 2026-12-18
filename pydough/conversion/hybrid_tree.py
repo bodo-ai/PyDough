@@ -258,7 +258,7 @@ class HybridTree:
         parent_height: int = 0 if self.parent is None else self.parent.get_tree_height()
         return parent_height + 1
 
-    def retrieve_term(self, name, height) -> HybridExpr:
+    def retrieve_term(self, name: str, height: int) -> HybridExpr:
         """
         Retrieves the term with the given name at the specified height in the hybrid tree.
 

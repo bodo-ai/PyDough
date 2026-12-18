@@ -1499,13 +1499,62 @@ class RelTranslation:
                 new_expressions[shifted_expr] = column_ref
         return TranslationOutput(context.relational_node, new_expressions)
 
-    def translate_cross(self, node: HybridCross, context: TranslationOutput | None):
+    def add_cross_rhs_terms(
+        self,
+        node: HybridCross,
+        child_result: TranslationOutput,
+        new_expressions: dict[HybridExpr, ColumnReference],
+        new_columns: dict[str, RelationalExpression],
+        input_name: str | None,
+    ) -> None:
+        """
+        Adds the right-hand side terms of a cross join to the given expressions
+        and columns.
+
+        Args:
+            `node`: The HybridCross node representing the cross join.
+            `child_result`: The translation output of the right-hand side
+            child node.
+            `new_expressions`: The dictionary of new expressions to be updated
+            with the right-hand side terms.
+            `new_columns`: The dictionary of new columns to be updated with the
+            right-hand side terms.
+            `input_name`: The input name to be used for the new columns.
+            Can be None.
+        """
+        for name in node.terms:
+            ref_expr = HybridRefExpr(name, node.terms[name].typ)
+            if name in node.child.pipeline[-1].terms:
+                child_expr = node.child.retrieve_term(name, 0)
+                child_expr = HybridRefExpr(name, child_expr.typ)
+            else:
+                back_idx = node.child.ancestral_mapping[name]
+                child_expr = node.child.retrieve_term(name, back_idx)
+                child_expr = HybridBackRefExpr(name, back_idx, child_expr.typ)
+            rhs_ref: ColumnReference = child_result.expressions[child_expr]
+            new_name: str = self.get_column_name(name, new_columns)
+            new_columns[new_name] = ColumnReference(
+                rhs_ref.name, rhs_ref.data_type, input_name
+            )
+            new_expressions[ref_expr] = ColumnReference(new_name, rhs_ref.data_type)
+
+    def translate_cross(
+        self, node: HybridCross, context: TranslationOutput | None
+    ) -> TranslationOutput:
         """
         Converts a HybridCross node into a relational node by performing a cross
         join between the current context (the left side) and the child tree
         (the right side). The resulting relational node represents the cross
         join of the two sides, and the expressions are updated to reflect the
         new context.
+
+        Args:
+            `node`: The HybridCross node to be translated.
+            `context`: The current translation context for the left side of the
+            cross join. Can be None if there is no left side.
+
+        Returns:
+            The TranslationOutput representing the cross join result.
         """
         # Derive the relational tree for the right side
         child_result: TranslationOutput = self.rel_translation(
@@ -1513,34 +1562,22 @@ class RelTranslation:
         )
 
         new_expressions: dict[HybridExpr, ColumnReference] = {}
-        ref_expr: HybridExpr
-        child_expr: HybridExpr
+        new_columns: dict[str, RelationalExpression] = {}
 
         # Special case: if there is no left side, the cross join is just the
         # right side. This happens when the cross join is at the top level of a
         # child context, meaning the cross join will occur when the child is
         # joined to the parent.
         if context is None:
-            for name in node.terms:
-                ref_expr = HybridRefExpr(name, node.terms[name].typ)
-                if name in node.child.pipeline[-1].terms:
-                    child_expr = node.child.retrieve_term(name, 0)
-                    child_expr = HybridRefExpr(name, child_expr.typ)
-                else:
-                    back_idx: int = node.child.ancestral_mapping[name]
-                    child_expr = node.child.retrieve_term(name, back_idx)
-                    child_expr = HybridBackRefExpr(name, back_idx, child_expr.typ)
-                new_expressions[ref_expr] = child_result.expressions[child_expr]
+            self.add_cross_rhs_terms(
+                node, child_result, new_expressions, new_columns, None
+            )
             return TranslationOutput(child_result.relational_node, new_expressions)
 
         # Build the new join node without any join conditions, and with the
         # new columns dictionary empty as it will be populated next.
-        new_columns: dict[str, RelationalExpression] = {}
         new_node: Join = Join(
-            [
-                context.relational_node if context is not None else None,
-                child_result.relational_node,
-            ],
+            [context.relational_node, child_result.relational_node],
             RelationalExpression.form_conjunction([]),
             JoinType.INNER,
             new_columns,
@@ -1561,21 +1598,9 @@ class RelTranslation:
         # Add all the columns from the right side to the new columns, renaming
         # collisions as-needed.
         rhs_name: str | None = new_node.default_input_aliases[1]
-        for name in node.terms:
-            ref_expr = HybridRefExpr(name, node.terms[name].typ)
-            if name in node.child.pipeline[-1].terms:
-                child_expr = node.child.retrieve_term(name, 0)
-                child_expr = HybridRefExpr(name, child_expr.typ)
-            else:
-                back_idx = node.child.ancestral_mapping[name]
-                child_expr = node.child.retrieve_term(name, back_idx)
-                child_expr = HybridBackRefExpr(name, back_idx, child_expr.typ)
-            rhs_ref: ColumnReference = child_result.expressions[child_expr]
-            new_name: str = self.get_column_name(name, new_columns)
-            new_columns[new_name] = ColumnReference(
-                rhs_ref.name, rhs_ref.data_type, rhs_name
-            )
-            new_expressions[ref_expr] = ColumnReference(new_name, rhs_ref.data_type)
+        self.add_cross_rhs_terms(
+            node, child_result, new_expressions, new_columns, rhs_name
+        )
 
         return TranslationOutput(new_node, new_expressions)
 
