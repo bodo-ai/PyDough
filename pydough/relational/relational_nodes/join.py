@@ -294,11 +294,9 @@ class Join(RelationalNode):
             and self.condition == other.condition
             and self.join_type == other.join_type
             and self.cardinality == other.cardinality
+            and self.reverse_cardinality == other.reverse_cardinality
             and self.correl_name == other.correl_name
-            and all(
-                self.inputs[i].node_equals(other.inputs[i])
-                for i in range(len(self.inputs))
-            )
+            and self.inputs == other.inputs
         )
 
     def to_string(self, compact: bool = False) -> str:
