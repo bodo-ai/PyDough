@@ -1,0 +1,6 @@
+ROOT(columns=[('_id', _id), ('n', count__id), ('total', DEFAULT_TO(sum_sale_price, 0:numeric))], orderings=[])
+ AGGREGATE(keys={'_id': car_id}, aggregations={'count__id': COUNT(_id), 'sum_sale_price': SUM(sale_price)})
+  JOIN(condition=t0.salesperson_id == t1._id, type=INNER, cardinality=SINGULAR_FILTER, reverse_cardinality=PLURAL_FILTER, columns={'_id': t0._id, 'car_id': t0.car_id, 'sale_price': t0.sale_price})
+   SCAN(table=main.sales, columns={'_id': _id, 'car_id': car_id, 'sale_price': sale_price, 'salesperson_id': salesperson_id})
+   FILTER(condition=first_name == 'John':string, columns={'_id': _id})
+    SCAN(table=main.salespersons, columns={'_id': _id, 'first_name': first_name})

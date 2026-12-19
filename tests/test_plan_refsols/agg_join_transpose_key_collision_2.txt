@@ -1,0 +1,6 @@
+ROOT(columns=[('o_orderkey', o_orderkey_0), ('n', sum_n_rows), ('q', DEFAULT_TO(sum_sum_l_quantity, 0:numeric))], orderings=[(o_orderkey_0):asc_first], limit=5:numeric)
+ AGGREGATE(keys={'o_orderkey_0': JOIN_STRINGS('-':string, o_orderpriority, o_orderstatus)}, aggregations={'sum_n_rows': SUM(n_rows), 'sum_sum_l_quantity': SUM(sum_l_quantity)})
+  JOIN(condition=t0.l_orderkey == t1.o_orderkey, type=INNER, cardinality=SINGULAR_ACCESS, reverse_cardinality=PLURAL_ACCESS, columns={'n_rows': t0.n_rows, 'o_orderpriority': t1.o_orderpriority, 'o_orderstatus': t1.o_orderstatus, 'sum_l_quantity': t0.sum_l_quantity})
+   AGGREGATE(keys={'l_orderkey': l_orderkey}, aggregations={'n_rows': COUNT(), 'sum_l_quantity': SUM(l_quantity)})
+    SCAN(table=tpch.LINEITEM, columns={'l_orderkey': l_orderkey, 'l_quantity': l_quantity})
+   SCAN(table=tpch.ORDERS, columns={'o_orderkey': o_orderkey, 'o_orderpriority': o_orderpriority, 'o_orderstatus': o_orderstatus})
