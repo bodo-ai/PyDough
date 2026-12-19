@@ -69,6 +69,7 @@ We welcome contributions from everyone! To get started:
 
 To submit a pull request:
 1. Ensure your changes align with the project's style and conventions.
+   - AI tools are fine to use, but you're responsible for every line: understand it, test it, and be able to explain it in review. PRs that are clearly AI-generated without that understanding (can't answer review questions, untested, doesn't match the repo's patterns) will be closed without review.
 2. Write clear commit messages and provide context for your changes in the pull request description.
    - Commit messages must include `[run ci]` to trigger CI on your PR, without it GitHub Actions won't run the tests.
      - If your PR is from a fork, the credential-requiring dialect tests won't run automatically, a maintainer will trigger those manually as needed once the PR is reviewed.
