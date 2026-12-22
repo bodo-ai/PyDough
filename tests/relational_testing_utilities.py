@@ -193,7 +193,7 @@ def parse_relational_plan(plan: str) -> RelationalNode:
         * `aggregations`: in the form `{name1:expr1,...}` where each expression
           is an aggregation function.
 
-      * `SCAN[table,columns]`: represents a scan node  of a TPC-H table.
+      * `SCAN[table,columns]`: represents a scan node of a TPC-H table.
         * `table`: the name of the table to scan from the TPC-H dataset
         * `columns`: in the form `{name1,...}`, where each name corresponds to a
           column in the data set. The types of the columns should be inferred
@@ -402,27 +402,28 @@ def build_literal(value: object) -> LiteralExpression:
     """
     # Check booleans before numbers because Python booleans are also integers.
     data_type: PyDoughType
-    if value is None:
-        data_type = UnknownType()
-    elif isinstance(value, bool):
-        data_type = BooleanType()
-    elif isinstance(value, (int, float)):
-        data_type = NumericType()
-    elif isinstance(value, str):
-        data_type = StringType()
-    elif isinstance(value, (date, datetime)):
-        data_type = DatetimeType()
-    elif isinstance(value, list):
-        # Null elements do not constrain an array's element type.
-        element_types = [
-            build_literal(item).data_type for item in value if item is not None
-        ]
-        element_type = element_types[0] if element_types else UnknownType()
-        if any(typ != element_type for typ in element_types):
-            raise ValueError("Array literals must have a consistent element type")
-        data_type = ArrayType(element_type)
-    else:
-        raise ValueError(f"Unsupported literal {value!r}")
+    match value:
+        case None:
+            data_type = UnknownType()
+        case bool():
+            data_type = BooleanType()
+        case int() | float():
+            data_type = NumericType()
+        case str():
+            data_type = StringType()
+        case date() | datetime():
+            data_type = DatetimeType()
+        case list():
+            # Null elements do not constrain an array's element type.
+            element_types = [
+                build_literal(item).data_type for item in value if item is not None
+            ]
+            element_type = element_types[0] if element_types else UnknownType()
+            if any(typ != element_type for typ in element_types):
+                raise ValueError("Array literals must have a consistent element type")
+            data_type = ArrayType(element_type)
+        case _:
+            raise ValueError(f"Unsupported literal {value!r}")
     return LiteralExpression(value, data_type)
 
 

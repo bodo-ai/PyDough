@@ -1,0 +1,3 @@
+ROOT(columns=[('_id', _id), ('min_sale_id', min__id), ('min_car_id', _id)], orderings=[(_id):asc_first])
+ AGGREGATE(keys={'_id': car_id}, aggregations={'min__id': MIN(_id)})
+  SCAN(table=main.sales, columns={'_id': _id, 'car_id': car_id})
