@@ -456,7 +456,7 @@ class PlanExpressions:
             ValueError: if the reference is unknown or ambiguous.
         """
         # Resolve against input schemas, not aliases defined alongside this reference.
-        matches = [
+        matches: list[tuple[int, RelationalExpression]] = [
             (i, node.columns[name])
             for i, node in enumerate(self.inputs)
             if name in node.columns and (side is None or side == i)
