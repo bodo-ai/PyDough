@@ -1,0 +1,2 @@
+ROOT(columns=[('text', "a,b:[x]'s":string), ('n', -250.0:numeric), ('ok', True:bool), ('missing', None:unknown), ('d', datetime.date(1995, 1, 2):datetime), ('dt', datetime.datetime(1995, 1, 2, 3, 4, 5):datetime), ('a', [1, None, -2]:array[numeric]), ('empty', []:array[unknown]), ('calc', ABS(-2:numeric) + (3:numeric * 4:numeric)), ('pred', True:bool), ('logical', True:bool)], orderings=[])
+ EMPTYSINGLETON()

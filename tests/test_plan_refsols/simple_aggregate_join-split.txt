@@ -1,0 +1,7 @@
+ROOT(columns=[('n', n_name), ('c', c_count)], orderings=[])
+ AGGREGATE(keys={'n_name': n_name}, aggregations={'agg_0': SUM(agg_0), 'agg_1': SUM(agg_1), 'c_count': SUM((agg_0 * agg_1))})
+  JOIN(condition=t0.n_nationkey == t1.c_nationkey, type=INNER, cardinality=PLURAL_ACCESS, reverse_cardinality=SINGULAR_ACCESS, columns={'agg_0': t0.agg_0, 'agg_1': t1.agg_1, 'c_nationkey': t1.c_nationkey, 'n_name': t0.n_name, 'n_nationkey': t0.n_nationkey})
+   AGGREGATE(keys={'n_name': n_name, 'n_nationkey': n_nationkey}, aggregations={'agg_0': COUNT()})
+    SCAN(table=tpch.NATION, columns={'n_name': n_name, 'n_nationkey': n_nationkey})
+   AGGREGATE(keys={'c_nationkey': c_nationkey}, aggregations={'agg_1': COUNT()})
+    SCAN(table=tpch.CUSTOMER, columns={'c_nationkey': c_nationkey})

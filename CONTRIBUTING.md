@@ -63,6 +63,7 @@ We welcome contributions from everyone! To get started:
   ```bash
   uv run pytest tests/ -m "not (snowflake or mysql or postgres or sf_masked or s3 or bodosql or oracle or trino or databricks or duckdb)" -rs
   ```
+- For relational rewrite logic that's hard to cover with e2e testing, add a unit test to `test_relopt.py` instead. Add a new `PyDoughRelOptTest` to the `tpch_relational_rewrite_tests` fixture: it parses a shorthand input plan, runs some or all of the optimization pipeline, and compares the result against a reference file (generated the same way, via `PYDOUGH_UPDATE_TESTS`). See `relational_testing_utilities.py` for the shorthand plan format.
 - After an intentional change to generated SQL/relational output, regenerate the reference files with `PYDOUGH_UPDATE_TESTS=1 uv run pytest -svvW ignore tests`, then actually review that the changes are correct. A green run after regeneration doesn't by itself confirm the new output is correct (see `AGENTS.md` for the verification steps).
 
 ### Pull Requests

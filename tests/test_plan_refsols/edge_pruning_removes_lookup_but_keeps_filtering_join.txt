@@ -1,0 +1,5 @@
+ROOT(columns=[('order', o_orderkey)], orderings=[])
+ JOIN(condition=t0.o_custkey == t1.c_custkey, type=INNER, cardinality=SINGULAR_FILTER, reverse_cardinality=PLURAL_UNKNOWN, columns={'o_orderkey': t0.o_orderkey})
+  SCAN(table=tpch.ORDERS, columns={'o_custkey': o_custkey, 'o_orderkey': o_orderkey})
+  FILTER(condition=c_acctbal > 0:numeric, columns={'c_custkey': c_custkey})
+   SCAN(table=tpch.CUSTOMER, columns={'c_acctbal': c_acctbal, 'c_custkey': c_custkey})

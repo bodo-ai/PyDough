@@ -1,0 +1,7 @@
+ROOT(columns=[('customers', customers), ('minimum', minimum), ('matched', matched)], orderings=[])
+ PROJECT(columns={'customers': DEFAULT_TO(customers, 0:numeric), 'matched': matched, 'minimum': minimum})
+  AGGREGATE(keys={}, aggregations={'customers': SUM(customers), 'matched': COUNT(o_totalprice), 'minimum': MIN(minimum)})
+   JOIN(condition=t0.c_custkey == t1.o_custkey, type=LEFT, cardinality=PLURAL_UNKNOWN, reverse_cardinality=SINGULAR_ACCESS, columns={'c_custkey': t0.c_custkey, 'customers': t0.customers, 'minimum': t0.minimum, 'o_custkey': t1.o_custkey, 'o_totalprice': t1.o_totalprice})
+    AGGREGATE(keys={'c_custkey': c_custkey}, aggregations={'customers': COUNT(c_custkey), 'minimum': MIN(c_custkey)})
+     SCAN(table=tpch.CUSTOMER, columns={'c_custkey': c_custkey})
+    SCAN(table=tpch.ORDERS, columns={'o_custkey': o_custkey, 'o_totalprice': o_totalprice})

@@ -1,0 +1,4 @@
+ROOT(columns=[('label', LOWER(o_orderstatus)), ('scaled', o_totalprice * 2:numeric)], orderings=[(key):asc_last], limit=5:numeric)
+ FILTER(condition=key > 0:numeric, columns={'key': key, 'o_orderstatus': o_orderstatus, 'o_totalprice': o_totalprice})
+  PROJECT(columns={'key': o_orderkey, 'o_orderstatus': o_orderstatus, 'o_totalprice': o_totalprice})
+   SCAN(table=tpch.ORDERS, columns={'o_orderkey': o_orderkey, 'o_orderstatus': o_orderstatus, 'o_totalprice': o_totalprice})

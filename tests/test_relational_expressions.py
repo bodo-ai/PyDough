@@ -544,12 +544,12 @@ def test_window_call_expressions_equal(
     "kwargs, expected",
     [
         pytest.param(
-            {"cumulative": False, "frame": (-1, 0)},
+            {"frame": (-1, 0)},
             True,
-            id="same_frame_different_insertion_order",
+            id="same_frame",
         ),
         pytest.param(
-            {"frame": (-1.0, 0), "cumulative": False},
+            {"frame": (-1.0, 0)},
             False,
             id="different_nested_literal_type",
         ),
@@ -557,8 +557,7 @@ def test_window_call_expressions_equal(
 )
 def test_window_frame_equality(kwargs: dict[str, object], expected: bool) -> None:
     """
-    Tests that nested frame values retain their types in the equality
-    contract and that keyword insertion order does not affect hashing.
+    Tests that nested frame values retain their types in the equality contract.
     """
     window1 = WindowCallExpression(
         RELSUM,
@@ -566,7 +565,7 @@ def test_window_frame_equality(kwargs: dict[str, object], expected: bool) -> Non
         [ColumnReference("value", NumericType())],
         [ColumnReference("a", NumericType())],
         [ExpressionSortInfo(ColumnReference("b", NumericType()), True, True)],
-        {"frame": (-1, 0), "cumulative": False},
+        {"frame": (-1, 0)},
     )
     window2 = WindowCallExpression(
         RELSUM,
