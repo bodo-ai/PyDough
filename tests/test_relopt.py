@@ -790,7 +790,7 @@ PROJECT({x:RELSUM(n_nationkey,order_by=[n_nationkey],frame=(False,0))})
 PROJECT({x:RELSUM(n_nationkey,order_by=[n_nationkey],frame=(1,-1))})
  SCAN(NATION)
 """,
-            "frame lower bound must be less than upper bound",
+            "frame lower bound must be less than the upper bound",
             id="reversed_window_frame",
         ),
         pytest.param(
