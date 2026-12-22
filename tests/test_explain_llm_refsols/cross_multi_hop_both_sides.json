@@ -2,7 +2,7 @@
   "pydough": "result = customers.orders.CROSS(suppliers.supply_records)",
   "explain_output": {
     "error": false,
-    "query_summary": "Pairs every 'orders' row with every 'suppliers' row, then navigates to 'orders' then 'supply_records'.",
+    "query_summary": "Pairs every 'customers.orders' row with every 'suppliers.supply_records' row, then navigates to 'orders'.",
     "steps": [
       {
         "order": 1,
@@ -86,38 +86,9 @@
       {
         "order": 4,
         "type": "Cross",
-        "description": "CROSS join: every row of 'orders' paired with every row of 'suppliers'.",
-        "left": "orders",
-        "right": "suppliers",
-        "debug": {
-          "available_terms": {
-            "expressions": [
-              "account_balance",
-              "address",
-              "comment",
-              "key",
-              "name",
-              "nation_key",
-              "phone"
-            ],
-            "collections": [
-              "lines",
-              "nation",
-              "supply_records"
-            ]
-          }
-        },
-        "notes": [
-          "Each row now represents a unique combination of 'orders' \u00d7 'suppliers'. After CROSS, only 'suppliers' terms are directly accessible as expressions; 'orders' terms were available before the CROSS."
-        ]
-      },
-      {
-        "order": 5,
-        "type": "SubCollection",
-        "description": "Traverses the 'supply_records' relationship from 'suppliers' to 'supply_records'.",
-        "property": "supply_records",
-        "from_collection": "suppliers",
-        "to_collection": "supply_records",
+        "description": "CROSS joins the current context with the right-hand collection.",
+        "left": "customers.orders",
+        "right": "suppliers.supply_records",
         "debug": {
           "available_terms": {
             "expressions": [
@@ -134,11 +105,13 @@
             ]
           }
         },
-        "notes": []
+        "notes": [
+          "Each row pairs a row from 'orders' with a row from 'supply_records'. Right-side expressions are accessible in the CROSS context; left-side terms defined with CALCULATE may also be accessible from the parent context."
+        ]
       }
     ],
     "schema": {
-      "source_collection": "suppliers",
+      "source_collection": "customers",
       "available_expressions": [
         "available_quantity",
         "comment",

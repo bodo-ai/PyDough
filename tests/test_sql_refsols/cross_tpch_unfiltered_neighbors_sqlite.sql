@@ -1,18 +1,20 @@
 WITH _s1 AS (
-  SELECT DISTINCT
-    o_custkey
+  SELECT
+    o_custkey,
+    o_orderkey,
+    LEAD(o_orderkey, 1) OVER (PARTITION BY o_custkey ORDER BY o_orderkey) AS next_oid,
+    LAG(o_orderkey, 1) OVER (PARTITION BY o_custkey ORDER BY o_orderkey) AS prev_oid
   FROM tpch.orders
   WHERE
     o_custkey <= 2
 )
 SELECT
-  orders.o_custkey AS c,
-  orders.o_orderkey AS oid,
-  LAG(orders.o_orderkey, 1) OVER (PARTITION BY _s1.o_custkey, customer.c_custkey ORDER BY orders.o_orderkey) AS prev_oid,
-  LEAD(orders.o_orderkey, 1) OVER (PARTITION BY _s1.o_custkey, customer.c_custkey ORDER BY orders.o_orderkey) AS next_oid
+  customer.c_custkey AS k,
+  _s1.o_custkey AS c,
+  _s1.o_orderkey AS oid,
+  _s1.prev_oid,
+  _s1.next_oid
 FROM tpch.customer AS customer
 CROSS JOIN _s1 AS _s1
-JOIN tpch.orders AS orders
-  ON _s1.o_custkey = orders.o_custkey AND orders.o_custkey <= 2
 WHERE
   customer.c_custkey <= 2

@@ -30,8 +30,8 @@ from pydough.qdag import (
     ChildReferenceCollection,
     ChildReferenceExpression,
     ColumnProperty,
+    Cross,
     ExpressionFunctionCall,
-    GlobalContext,
     Literal,
     OrderBy,
     PartitionBy,
@@ -168,30 +168,6 @@ def qualify_safely(
         return None, e
 
 
-def _is_cross(node: TableCollection) -> bool:
-    """
-    Returns True if this ``TableCollection`` was produced by a CROSS join.
-
-    When ``left.CROSS(right)`` is qualified, PyDough creates an intermediate
-    ``GlobalContext(ancestor=left_collection)`` and uses it as the
-    ``ancestor_context`` of the right ``TableCollection``.  A plain root
-    table access (e.g. ``nations``) also has a ``GlobalContext`` as its
-    ``ancestor_context``, but that GlobalContext's own ``ancestor_context``
-    is ``None``.  The nested ancestor is therefore the distinguishing signal.
-
-    Args:
-        `node`: a ``TableCollection`` QDAG node.
-
-    Returns:
-        ``True`` when the node was produced by a CROSS join, ``False``
-        otherwise.
-    """
-    return (
-        isinstance(node.ancestor_context, GlobalContext)
-        and node.ancestor_context.ancestor_context is not None
-    )
-
-
 def describe_subcollection_arg(
     collection: PyDoughCollectionQDAG,
 ) -> dict:
@@ -253,12 +229,6 @@ def describe_subcollection_arg(
     # product semantics are not lost by reporting only the right side.
     if access_path:
         name: str = access_path[0]
-    elif isinstance(collection, TableCollection) and _is_cross(collection):
-        assert collection.ancestor_context is not None
-        assert collection.ancestor_context.ancestor_context is not None
-        _left = collection.ancestor_context.ancestor_context.name
-        _right = collection.collection.name
-        name = f"{_left} × {_right}"
     else:
         name = find_source_collection(collection) or "unknown"
 
@@ -422,12 +392,6 @@ def describe_expression(
                 # to_string(); use "COUNT(left × right)" instead.
                 if isinstance(resolved, PyDoughUserGeneratedCollectionQDag):
                     display_text = f"{op.function_name}({resolved.name})"
-                elif isinstance(resolved, TableCollection) and _is_cross(resolved):
-                    assert resolved.ancestor_context is not None
-                    assert resolved.ancestor_context.ancestor_context is not None
-                    _left = resolved.ancestor_context.ancestor_context.name
-                    _right = resolved.collection.name
-                    display_text = f"{op.function_name}({_left} × {_right})"
                 else:
                     display_text = text
                 return {
@@ -606,6 +570,14 @@ def generate_step_notes(
         )
 
     match node:
+        case Cross():
+            notes.append(
+                f"Each row pairs a row from '{node.ancestor_context.name}' "
+                f"with a row from '{node.child.name}'. Right-side expressions "
+                "are accessible in the CROSS context; left-side terms defined "
+                "with CALCULATE may also be accessible from the parent context."
+            )
+
         case Singular():
             notes.append(
                 "SINGULAR asserts that this collection is 1-to-1 with its "
@@ -613,35 +585,7 @@ def generate_step_notes(
                 "without runtime verification."
             )
 
-        case TableCollection() if _is_cross(node):
-            # Both collection names are recoverable from the QDAG structure:
-            # the right collection is this node; the left is the ancestor of
-            # the intermediate GlobalContext that CROSS qualification inserts.
-            assert node.ancestor_context is not None
-            assert node.ancestor_context.ancestor_context is not None
-            left_name = node.ancestor_context.ancestor_context.name
-            right_name = node.collection.name
-            notes.append(
-                f"Each row now represents a unique combination of "
-                f"'{left_name}' \u00d7 '{right_name}'. After CROSS, only "
-                f"'{right_name}' terms are directly accessible as "
-                f"expressions; '{left_name}' terms were available before "
-                f"the CROSS."
-            )
-
         case Where():
-            preceding = node.preceding_context
-            if isinstance(preceding, TableCollection) and _is_cross(preceding):
-                # This Where wraps the right-hand argument to CROSS directly
-                # (e.g. `left.CROSS(right.WHERE(cond))`), so it filters
-                # `right` before pairing, not the joined result — even
-                # though it renders immediately after the Cross step.
-                right_name = preceding.collection.name
-                notes.append(
-                    f"This condition filters '{right_name}' before it is "
-                    f"paired by CROSS — it is part of the right-hand "
-                    f"argument, not a filter on the joined result."
-                )
             windows = _find_window_calls(node.condition)
             if windows:
                 notes.append(_window_note(windows, node.preceding_context))
@@ -782,9 +726,8 @@ def generate_query_summary(steps: list[dict]) -> str:
     # SubCollection/Cross belong to the root (left-hand) collection; conditions
     # after belong to a deeper subcollection or the joined result and must be
     # described separately so the judge understands they filter a different
-    # level of the data. Computed up front because a pre-pairing filter on the
-    # left-hand side must be described *before* the Cross clause below, not
-    # after it, to keep the sentence in chronological order.
+    # level of the data. Pre-pairing filters are included in the CROSS input
+    # expression and must not be repeated after the CROSS clause.
     top_conds: list[str] = []
     sub_conds: list[str] = []
     past_first_sub: bool = False
@@ -805,25 +748,14 @@ def generate_query_summary(steps: list[dict]) -> str:
         (s for s in steps if s["type"] == "UserGeneratedCollection"), None
     )
 
-    # top_conds_consumed tracks whether the pre-pairing filter clause has
-    # already been folded into the Subject clause below, so section 2 doesn't
-    # repeat it.
+    # CROSS input expressions already include their pre-pairing filters.
     top_conds_consumed = False
-    if cross_step and top_conds:
-        parts.append(
-            f"Accesses '{cross_step['left']}', filtered to rows where "
-            + " and ".join(top_conds)
-        )
-        parts.append(
-            f"then pairs every '{cross_step['left']}' row with every "
-            f"'{cross_step['right']}' row"
-        )
-        top_conds_consumed = True
-    elif cross_step:
+    if cross_step:
         parts.append(
             f"Pairs every '{cross_step['left']}' row with every "
             f"'{cross_step['right']}' row"
         )
+        top_conds_consumed = True
     elif table_step:
         parts.append(f"Accesses '{table_step['collection']}'")
     elif user_step:

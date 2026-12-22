@@ -2,7 +2,7 @@
   "pydough": "result = customers.orders.PARTITION(name='g1', by=order_status).CROSS(suppliers.supply_records.PARTITION(name='g2', by=supply_cost))",
   "explain_output": {
     "error": false,
-    "query_summary": "Pairs every 'g1' row with every 'suppliers' row, then navigates to 'supply_records', partitioned by order_status.",
+    "query_summary": "Pairs every 'customers.orders.PARTITION(name='g1', by=order_status)' row with every 'suppliers.supply_records.PARTITION(name='g2', by=supply_cost)' row, partitioned by order_status.",
     "steps": [
       {
         "order": 1,
@@ -73,79 +73,9 @@
       {
         "order": 3,
         "type": "Cross",
-        "description": "CROSS join: every row of 'g1' paired with every row of 'suppliers'.",
-        "left": "g1",
-        "right": "suppliers",
-        "debug": {
-          "available_terms": {
-            "expressions": [
-              "account_balance",
-              "address",
-              "comment",
-              "key",
-              "name",
-              "nation_key",
-              "phone"
-            ],
-            "collections": [
-              "lines",
-              "nation",
-              "supply_records"
-            ]
-          }
-        },
-        "notes": [
-          "Each row now represents a unique combination of 'g1' \u00d7 'suppliers'. After CROSS, only 'suppliers' terms are directly accessible as expressions; 'g1' terms were available before the CROSS."
-        ]
-      },
-      {
-        "order": 4,
-        "type": "SubCollection",
-        "description": "Traverses the 'supply_records' relationship from 'suppliers' to 'supply_records'.",
-        "property": "supply_records",
-        "from_collection": "suppliers",
-        "to_collection": "supply_records",
-        "debug": {
-          "available_terms": {
-            "expressions": [
-              "available_quantity",
-              "comment",
-              "part_key",
-              "supplier_key",
-              "supply_cost"
-            ],
-            "collections": [
-              "lines",
-              "part",
-              "supplier"
-            ]
-          }
-        },
-        "notes": []
-      },
-      {
-        "order": 5,
-        "type": "PartitionBy",
-        "description": "Partitions the collection by ['supply_cost'].",
-        "keys": [
-          "supply_cost"
-        ],
-        "name": "g2",
-        "child_name": "supply_records",
-        "child_available_terms": {
-          "expressions": [
-            "available_quantity",
-            "comment",
-            "part_key",
-            "supplier_key",
-            "supply_cost"
-          ],
-          "collections": [
-            "lines",
-            "part",
-            "supplier"
-          ]
-        },
+        "description": "CROSS joins the current context with the right-hand collection.",
+        "left": "customers.orders.PARTITION(name='g1', by=order_status)",
+        "right": "suppliers.supply_records.PARTITION(name='g2', by=supply_cost)",
         "debug": {
           "available_terms": {
             "expressions": [
@@ -157,12 +87,12 @@
           }
         },
         "notes": [
-          "The partition key(s) ['supply_cost'] identify each group and are accessible at the group level. Row-level data is accessible via the child collection 'supply_records'; aggregating over it (e.g. COUNT('supply_records')) operates on the rows within that group."
+          "Each row pairs a row from 'g1' with a row from 'g2'. Right-side expressions are accessible in the CROSS context; left-side terms defined with CALCULATE may also be accessible from the parent context."
         ]
       }
     ],
     "schema": {
-      "source_collection": "suppliers",
+      "source_collection": "customers",
       "available_expressions": [
         "supply_cost"
       ],

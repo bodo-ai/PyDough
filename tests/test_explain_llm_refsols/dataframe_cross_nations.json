@@ -53,7 +53,7 @@
       {
         "order": 3,
         "type": "Cross",
-        "description": "CROSS join: every row of 'scores' paired with every row of 'nations'.",
+        "description": "CROSS joins the current context with the right-hand collection.",
         "left": "scores",
         "right": "nations",
         "debug": {
@@ -72,7 +72,7 @@
           }
         },
         "notes": [
-          "Each row now represents a unique combination of 'scores' \u00d7 'nations'. After CROSS, only 'nations' terms are directly accessible as expressions; 'scores' terms were available before the CROSS."
+          "Each row pairs a row from 'scores' with a row from 'nations'. Right-side expressions are accessible in the CROSS context; left-side terms defined with CALCULATE may also be accessible from the parent context."
         ]
       },
       {
@@ -107,7 +107,7 @@
       }
     ],
     "schema": {
-      "source_collection": "nations",
+      "source_collection": "scores",
       "available_expressions": [
         "comment",
         "key",

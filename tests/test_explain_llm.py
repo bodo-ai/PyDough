@@ -350,6 +350,131 @@ _REFSOL_DIR = Path(__file__).parent / "test_explain_llm_refsols"
             id="nations_cross_regions",
         ),
         pytest.param(
+            (
+                "regions_count_matching_initial",
+                "other_regions = CROSS(regions).WHERE("
+                "(name != region_name) & (name[:1] == region_name[:1]))\n"
+                "result = regions.CALCULATE(region_name=name)"
+                ".CALCULATE(region_name, n_other_regions=COUNT(other_regions))"
+                ".ORDER_BY(region_name.ASC())",
+            ),
+            id="regions_count_matching_initial",
+        ),
+        pytest.param(
+            (
+                "nations_count_matching_region_initial",
+                "other_regions = CROSS(regions.CALCULATE(r2=name).nations).WHERE("
+                "(r2 != region_name) & (name[:1] == region_name[:1]))\n"
+                "result = regions.CALCULATE(region_name=name)"
+                ".CALCULATE(region_name, n_other_nations=COUNT(other_regions))"
+                ".ORDER_BY(region_name.ASC())",
+            ),
+            id="nations_count_matching_region_initial",
+        ),
+        pytest.param(
+            (
+                "nested_global_cross_variables",
+                "result = (TPCH.CALCULATE(a='foo')"
+                ".CROSS(TPCH.CALCULATE(b='bar').CROSS(TPCH.CALCULATE(c='fizz')))"
+                ".CROSS(TPCH.CALCULATE(d='buzz').CROSS(TPCH.CALCULATE(e='foobar'))"
+                ".CROSS(TPCH.CALCULATE(f='fizzbuzz').CROSS(TPCH.CALCULATE(g='yay'))))"
+                ".CALCULATE(a, b, c, d, e, f, g))",
+            ),
+            id="nested_global_cross_variables",
+        ),
+        pytest.param(
+            ("cross_step_navigation", "result = regions.nations.CROSS(lines.order)"),
+            id="cross_step_navigation",
+        ),
+        pytest.param(
+            (
+                "cross_step_filtered_navigation",
+                "result = customers.WHERE(market_segment == 'BUILDING').orders"
+                ".CROSS(suppliers.WHERE(account_balance > 0).supply_records"
+                ".WHERE(supply_cost > 10))",
+            ),
+            id="cross_step_filtered_navigation",
+        ),
+        pytest.param(
+            (
+                "cross_step_nested",
+                "result = nations.CROSS(customers.CROSS(suppliers))",
+            ),
+            id="cross_step_nested",
+        ),
+        pytest.param(
+            (
+                "cross_step_aggregation_filter",
+                "result = nations.CROSS(customers.WHERE("
+                "COUNT(orders.WHERE(total_price > 1000)) > 0))",
+            ),
+            id="cross_step_aggregation_filter",
+        ),
+        pytest.param(
+            (
+                "cross_step_partition",
+                "result = nations.CROSS(suppliers.supply_records"
+                ".PARTITION(name='g', by=supply_cost))",
+            ),
+            id="cross_step_partition",
+        ),
+        pytest.param(
+            (
+                "cross_step_graph_name_literal",
+                "result = nations.WHERE(name == 'TPCH.regions').CROSS(regions)",
+            ),
+            id="cross_step_graph_name_literal",
+        ),
+        pytest.param(
+            (
+                "cross_step_filtered_range_left",
+                "result = pydough.range_collection('r', 'n', 1, 4)"
+                ".WHERE(n > 1).CROSS(nations)",
+            ),
+            id="cross_step_filtered_range_left",
+        ),
+        pytest.param(
+            (
+                "cross_step_filtered_range_right",
+                "result = nations.CROSS(pydough.range_collection('r', 'n', 1, 4)"
+                ".WHERE(n > 1))",
+            ),
+            id="cross_step_filtered_range_right",
+        ),
+        pytest.param(
+            (
+                "cross_step_partition_child",
+                "result = nations.CROSS(customers.PARTITION("
+                "name='g', by=market_segment).customers)",
+            ),
+            id="cross_step_partition_child",
+        ),
+        pytest.param(
+            (
+                "cross_step_downstreamed_left_terms",
+                "result = nations.CALCULATE(left_label=name).CROSS(regions)",
+            ),
+            id="cross_step_downstreamed_left_terms",
+        ),
+        pytest.param(
+            (
+                "cross_step_dataframe_left",
+                "result = pydough.dataframe_collection('scores', my_df, ['row_id'])"
+                ".CROSS(nations)",
+                {"my_df": pd.DataFrame({"row_id": [1], "score": [10]})},
+            ),
+            id="cross_step_dataframe_left",
+        ),
+        pytest.param(
+            (
+                "cross_step_dataframe_right",
+                "result = nations.CROSS("
+                "pydough.dataframe_collection('scores', my_df, ['row_id']))",
+                {"my_df": pd.DataFrame({"row_id": [1], "score": [10]})},
+            ),
+            id="cross_step_dataframe_right",
+        ),
+        pytest.param(
             ("nations_topk", "result = nations.TOP_K(5, by=name.ASC())"),
             id="nations_topk",
         ),
@@ -512,10 +637,7 @@ _REFSOL_DIR = Path(__file__).parent / "test_explain_llm_refsols"
             ),
             id="nations_cross_in_calculate",
         ),
-        # CROSS where each side is itself a multi-hop subcollection chain,
-        # not a single table access. Known gap: the Cross step's left/right
-        # names are only the last hop before pairing, so the query_summary
-        # sentence doesn't mention 'customers' and repeats 'orders'.
+        # CROSS where each side is itself a multi-hop subcollection chain.
         pytest.param(
             (
                 "cross_multi_hop_both_sides",
@@ -524,9 +646,6 @@ _REFSOL_DIR = Path(__file__).parent / "test_explain_llm_refsols"
             id="cross_multi_hop_both_sides",
         ),
         # CROSS where each side is independently partitioned before pairing.
-        # Known gap: generate_query_summary only mentions the first
-        # PartitionBy step, so the second partition ('g2') is missing from
-        # the one-line summary (it is still fully shown in the Steps list).
         pytest.param(
             (
                 "cross_partition_both_sides",

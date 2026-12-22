@@ -1,0 +1,129 @@
+{
+  "pydough": "result = nations.WHERE(name == 'TPCH.regions').CROSS(regions)",
+  "explain_output": {
+    "error": false,
+    "query_summary": "Pairs every 'nations.WHERE(name == 'TPCH.regions')' row with every 'regions' row.",
+    "steps": [
+      {
+        "order": 1,
+        "type": "GlobalContext",
+        "description": "Entry point: the graph-level context.",
+        "debug": {
+          "available_terms": {
+            "expressions": [],
+            "collections": [
+              "colors",
+              "customers",
+              "lines",
+              "months",
+              "nations",
+              "order_priorities",
+              "orders",
+              "parts",
+              "regions",
+              "suppliers",
+              "supply_records"
+            ]
+          }
+        },
+        "notes": []
+      },
+      {
+        "order": 2,
+        "type": "TableCollection",
+        "description": "Accesses the 'nations' collection.",
+        "collection": "nations",
+        "debug": {
+          "available_terms": {
+            "expressions": [
+              "comment",
+              "key",
+              "name",
+              "region_key"
+            ],
+            "collections": [
+              "customers",
+              "region",
+              "suppliers"
+            ]
+          }
+        },
+        "notes": []
+      },
+      {
+        "order": 3,
+        "type": "Where",
+        "description": "Filters rows to those matching the given conditions.",
+        "conditions": [
+          {
+            "kind": "BinaryOp",
+            "text": "name == 'TPCH.regions'",
+            "operator": "==",
+            "left": {
+              "kind": "Reference",
+              "term_name": "name"
+            },
+            "right": {
+              "kind": "Literal",
+              "text": "'TPCH.regions'",
+              "value": "TPCH.regions",
+              "data_type": "string"
+            }
+          }
+        ],
+        "condition_summary": "name == 'TPCH.regions'",
+        "debug": {
+          "available_terms": {
+            "expressions": [
+              "comment",
+              "key",
+              "name",
+              "region_key"
+            ],
+            "collections": [
+              "customers",
+              "region",
+              "suppliers"
+            ]
+          }
+        },
+        "notes": []
+      },
+      {
+        "order": 4,
+        "type": "Cross",
+        "description": "CROSS joins the current context with the right-hand collection.",
+        "left": "nations.WHERE(name == 'TPCH.regions')",
+        "right": "regions",
+        "debug": {
+          "available_terms": {
+            "expressions": [
+              "comment",
+              "key",
+              "name"
+            ],
+            "collections": [
+              "nations"
+            ]
+          }
+        },
+        "notes": [
+          "Each row pairs a row from 'nations' with a row from 'regions'. Right-side expressions are accessible in the CROSS context; left-side terms defined with CALCULATE may also be accessible from the parent context."
+        ]
+      }
+    ],
+    "schema": {
+      "source_collection": "nations",
+      "available_expressions": [
+        "comment",
+        "key",
+        "name"
+      ],
+      "output_columns": [],
+      "column_types": {},
+      "ordering": [],
+      "limit": null
+    }
+  },
+  "explain_output_md": "cross_step_graph_name_literal.md"
+}

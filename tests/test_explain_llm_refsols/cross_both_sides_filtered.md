@@ -1,12 +1,12 @@
 ## Key Facts
 
-- **Source collection:** `suppliers`
+- **Source collection:** `customers`
 - **Limit:** none
-- **Data filters:** market_segment == 'BUILDING' AND account_balance > 0 AND account_balance > 1000
+- **Data filters:** market_segment == 'BUILDING' AND account_balance > 1000
 
 ## Query Summary
 
-Accesses 'customers', filtered to rows where market_segment == 'BUILDING', then pairs every 'customers' row with every 'suppliers' row, then subcollection filtered to rows where account_balance > 0 and account_balance > 1000.
+Pairs every 'customers.WHERE(market_segment == 'BUILDING')' row with every 'suppliers.WHERE(account_balance > 0)' row, then subcollection filtered to rows where account_balance > 1000.
 
 ## Steps
 
@@ -29,22 +29,14 @@ Filters rows to those matching the given conditions.
 
 ### Step 4 — Cross
 
-CROSS join: every row of 'customers' paired with every row of 'suppliers'.
+CROSS joins the current context with the right-hand collection.
 
-- Left: `customers`
-- Right: `suppliers`
+- Left: `customers.WHERE(market_segment == 'BUILDING')`
+- Right: `suppliers.WHERE(account_balance > 0)`
 
-> Each row now represents a unique combination of 'customers' × 'suppliers'. After CROSS, only 'suppliers' terms are directly accessible as expressions; 'customers' terms were available before the CROSS.
+> Each row pairs a row from 'customers' with a row from 'suppliers'. Right-side expressions are accessible in the CROSS context; left-side terms defined with CALCULATE may also be accessible from the parent context.
 
 ### Step 5 — Where
-
-Filters rows to those matching the given conditions.
-
-- Condition: `account_balance > 0`
-
-> This condition filters 'suppliers' before it is paired by CROSS — it is part of the right-hand argument, not a filter on the joined result.
-
-### Step 6 — Where
 
 Filters rows to those matching the given conditions.
 
@@ -52,7 +44,7 @@ Filters rows to those matching the given conditions.
 
 ## Schema
 
-- **Source collection:** `suppliers`
+- **Source collection:** `customers`
 - **Output columns:** _(none)_
 - **Ordering:** _(none)_
 - **Limit:** _(none)_

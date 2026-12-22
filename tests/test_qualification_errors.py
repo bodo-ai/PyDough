@@ -124,16 +124,23 @@ from pydough.unqualified import (
         pytest.param(
             "foo = TPCH.regions.nations.customers\n"
             "bar = TPCH.nations.customers.orders.lines.supplier.nation.region.nations.customers\n"
-            "result = foo.CROSS(bar).CALCULATE(r=RANKING(by=name.ASC(), per='TPCH'))",
-            "Error while parsing 'per' string of RANKING(by=(name.ASC(na_pos='first'), per='TPCH') in context TPCH.regions.nations.customers.TPCH.nations.customers.orders.lines.supplier.nation.region.nations.customers (per-string 'TPCH' is ambiguous in this context; use the form 'TPCH:index' to disambiguate, where 'TPCH:1' refers to the most recent ancestor)",
+            "result = foo.CROSS(bar).CALCULATE(r=RANKING(by=name.ASC(), per='TPCH:2'))",
+            "Error while parsing 'per' string of RANKING(by=(name.ASC(na_pos='first'), per='TPCH:2') in context TPCH.regions.nations.customers.CROSS(TPCH.nations.customers.orders.lines.supplier.nation.region.nations.customers) (there are not 2 ancestors of the current context with name 'TPCH')",
             id="bad_per_9",
         ),
         pytest.param(
             "foo = TPCH.regions.nations.customers\n"
             "bar = TPCH.nations.customers.orders.lines.supplier.nation.region.nations.customers\n"
             "result = foo.CROSS(bar).CALCULATE(r=RANKING(by=name.ASC(), per='fizz'))",
-            "Error while parsing 'per' string of RANKING(by=(name.ASC(na_pos='first'), per='fizz') in context TPCH.regions.nations.customers.TPCH.nations.customers.orders.lines.supplier.nation.region.nations.customers (unrecognized ancestor 'fizz'; did you mean one of: 'TPCH:2', 'regions', 'nations:3', 'customers:2', 'TPCH:1', 'nations:2', 'customers:1', 'orders', 'lines', 'supplier', 'nation', 'region', 'nations:1')",
+            "Error while parsing 'per' string of RANKING(by=(name.ASC(na_pos='first'), per='fizz') in context TPCH.regions.nations.customers.CROSS(TPCH.nations.customers.orders.lines.supplier.nation.region.nations.customers) (unrecognized ancestor 'fizz'; did you mean one of: 'TPCH', 'regions', 'nations', 'customers')",
             id="bad_per_10",
+        ),
+        pytest.param(
+            "foo = TPCH.regions.nations.customers\n"
+            "bar = TPCH.nations.customers\n"
+            "result = foo.CROSS(bar).orders.lines.supplier.nation.region.nations.customers.CALCULATE(r=RANKING(by=name.ASC(), per='fizz'))",
+            "Error while parsing 'per' string of RANKING(by=(name.ASC(na_pos='first'), per='fizz') in context TPCH.regions.nations.customers.CROSS(TPCH.nations.customers).orders.lines.supplier.nation.region.nations.customers (unrecognized ancestor 'fizz'; did you mean one of: 'TPCH', 'regions', 'nations:2', 'customers:2', 'customers:1', 'orders', 'lines', 'supplier', 'nation', 'region', 'nations:1')",
+            id="bad_per_11",
         ),
         pytest.param(
             "result = nations.CALCULATE(name=name, var=SAMPLE_VAR(suppliers.account_balance))",
@@ -171,8 +178,24 @@ from pydough.unqualified import (
             id="downstream_3",
         ),
         pytest.param(
+            "lhs = customers.CALCULATE(k=key)\n"
+            "result = lhs.CROSS(orders.WHERE(customer_key == k))",
+            "Unrecognized term of TPCH.orders: 'k'.",
+            id="cross_tpch_rhs_lhs_term",
+        ),
+        pytest.param(
+            "result = regions.CROSS(orders.CALCULATE(t=RELSUM(total_price, per='regions')))",
+            "unrecognized ancestor 'regions'; did you mean one of: 'TPCH'",
+            id="cross_tpch_post_cross_window_per_lhs_ancestor",
+        ),
+        pytest.param(
+            "result = regions.CROSS(customers.orders).CALCULATE(t=RELSUM(total_price, per='customers'))",
+            "unrecognized ancestor 'customers'; did you mean one of: 'TPCH', 'regions'",
+            id="cross_tpch_post_cross_per_rhs_ancestor",
+        ),
+        pytest.param(
             "result = regions.CALCULATE(n1=name, n2=CROSS(regions).name)",
-            "Expected all terms in CALCULATE(n1=name, n2=TPCH.regions.name) to be singular, but encountered a plural expression: TPCH.regions.name",
+            "Expected all terms in CALCULATE(n1=name, n2=CROSS(TPCH.regions).name) to be singular, but encountered a plural expression: CROSS(TPCH.regions).name",
             id="plural_cross",
         ),
         pytest.param(

@@ -1,21 +1,24 @@
-WITH _t AS (
+WITH _t1 AS (
   SELECT
-    customer.c_custkey,
-    orders.o_orderkey,
-    orders.o_totalprice,
-    ROW_NUMBER() OVER (PARTITION BY customer.c_custkey ORDER BY orders.o_orderkey) AS _w
-  FROM tpch.customer AS customer
-  JOIN tpch.orders AS orders
-    ON orders.o_custkey <= 2
+    o_orderkey,
+    o_totalprice
+  FROM tpch.orders
   WHERE
-    customer.c_custkey <= 2
+    o_custkey <= 2
+  ORDER BY
+    1
+  LIMIT 2
+), _s1 AS (
+  SELECT
+    o_orderkey,
+    SUM(o_totalprice) OVER () AS tot
+  FROM _t1
 )
 SELECT
-  c_custkey AS k,
-  o_orderkey AS oid,
-  SUM(o_totalprice) OVER (PARTITION BY c_custkey) AS tot
-FROM _t
+  customer.c_custkey AS k,
+  _s1.o_orderkey AS oid,
+  _s1.tot
+FROM tpch.customer AS customer
+CROSS JOIN _s1 AS _s1
 WHERE
-  _w <= 2
-ORDER BY
-  2
+  customer.c_custkey <= 2
