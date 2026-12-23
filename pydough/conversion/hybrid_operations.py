@@ -195,10 +195,14 @@ class HybridPartitionChild(HybridOperation):
         child inherits the inner partition's unique expressions, even when the
         original data uses renamed terms for shadowed columns.
         """
-        assert self.subtree.agg_keys is not None
-        return list(
-            zip(parent.pipeline[0].unique_exprs, self.subtree.agg_keys, strict=True)
-        )
+        keys = parent.pipeline[0].unique_exprs
+        agg_keys = self.subtree.agg_keys
+        assert agg_keys is not None
+        pairs = list(zip(keys, agg_keys[: len(keys)], strict=True))
+        # Correlation extraction can append grouping keys from an outer
+        # level. These have no partition alias and keep their own names.
+        pairs.extend((key, key) for key in agg_keys[len(keys) :])
+        return pairs
 
     def __repr__(self):
         return "PARTITION_CHILD"
