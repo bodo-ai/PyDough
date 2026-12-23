@@ -1,0 +1,6 @@
+ROOT(columns=[('name', lower_n_name), ('region_key', max_n_regionkey)], orderings=[(lower_n_name):asc_first], limit=3:numeric)
+ JOIN(condition=t0.lower_n_name == t1.lower_n_name, type=INNER, cardinality=SINGULAR_ACCESS, reverse_cardinality=PLURAL_ACCESS, columns={'lower_n_name': t0.lower_n_name, 'max_n_regionkey': t1.max_n_regionkey})
+  AGGREGATE(keys={'lower_n_name': LOWER(n_name)}, aggregations={})
+   SCAN(table=tpch.NATION, columns={'n_name': n_name})
+  AGGREGATE(keys={'lower_n_name': LOWER(n_name)}, aggregations={'max_n_regionkey': MAX(n_regionkey)})
+   SCAN(table=tpch.NATION, columns={'n_name': n_name, 'n_regionkey': n_regionkey})

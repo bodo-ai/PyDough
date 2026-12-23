@@ -427,21 +427,30 @@ class HybridTranslator:
                 connection_type.is_aggregation
                 or connection_type == ConnectionType.SEMI,
             )
+            # A partition key can have a different name inside its child.
+            # The join already carries that back-reference up to the parent.
+            partition_keys: set[tuple[str, int]] = set()
+            if isinstance(hybrid.pipeline[0], (HybridPartition, HybridPartitionChild)):
+                partition_keys = {
+                    (rhs.name, rhs.back_idx)
+                    for lhs, rhs in subtree.join_keys or []
+                    if isinstance(lhs, HybridRefExpr)
+                    and lhs.name in hybrid.pipeline[-1].terms
+                    and isinstance(rhs, HybridBackRefExpr)
+                }
             back_exprs: dict[str, HybridExpr] = {}
-            for name in subtree.ancestral_mapping:
-                # Skip adding backrefs for terms that remain part of the
-                # ancestry through the PARTITION, since this creates an
-                # unecessary correlation.
+            for name, level in subtree.ancestral_mapping.items():
                 if (
                     name in hybrid.ancestral_mapping
                     or name in hybrid.pipeline[-1].terms
-                    or subtree.ancestral_mapping[name] == 0
+                    or (name, level) in partition_keys
+                    or level == 0
                 ):
                     continue
                 hybrid_back_expr = self.translate_back_reference(
                     subtree,
                     name,
-                    subtree.ancestral_mapping[name],
+                    level,
                     UnknownType(),  # TODO: get the correct type
                 )
                 back_exprs[name] = hybrid_back_expr
@@ -1323,21 +1332,7 @@ class HybridTranslator:
                         # join keys since it will be a cross join.
                         join_keys = []
             case HybridPartitionChild():
-                # A partition child is joined onto its parent using the
-                # aggregation keys as join keys.
-                assert operation.subtree.agg_keys is not None
-                partition = parent.pipeline[0]
-                if isinstance(partition, HybridPartition):
-                    join_keys = [
-                        (HybridRefExpr(name, key.typ), key)
-                        for name, key in zip(
-                            partition.key_names, operation.subtree.agg_keys, strict=True
-                        )
-                    ]
-                else:
-                    # Nested partition children can be joined to another child
-                    # rather than directly to a partition.
-                    join_keys = [(key, key) for key in operation.subtree.agg_keys]
+                join_keys = operation.join_key_pairs(parent)
 
             case HybridPartition():
                 # A partition does not need to be joined to its parent

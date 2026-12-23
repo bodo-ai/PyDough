@@ -186,6 +186,20 @@ class HybridPartitionChild(HybridOperation):
             subtree.pipeline[-1].unique_exprs,
         )
 
+    def join_key_pairs(
+        self, parent: "HybridTree"
+    ) -> list[tuple[HybridExpr, HybridExpr]]:
+        """Pair each public partition key with its name in the original data.
+
+        The partition and its child use the same key order. A nested partition
+        child inherits the inner partition's unique expressions, even when the
+        original data uses renamed terms for shadowed columns.
+        """
+        assert self.subtree.agg_keys is not None
+        return list(
+            zip(parent.pipeline[0].unique_exprs, self.subtree.agg_keys, strict=True)
+        )
+
     def __repr__(self):
         return "PARTITION_CHILD"
 

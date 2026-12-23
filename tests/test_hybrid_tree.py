@@ -14,6 +14,7 @@ import pydough.pydough_operators as pydop
 from pydough import init_pydough_context
 from pydough.configs import PyDoughSession
 from pydough.conversion.hybrid_expressions import (
+    HybridBackRefExpr,
     HybridCollation,
     HybridRefExpr,
     HybridWindowExpr,
@@ -30,6 +31,7 @@ from pydough.qdag import PyDoughCollectionQDAG, PyDoughQDAG
 from pydough.types import NumericType
 from pydough.unqualified import UnqualifiedNode, qualify_node
 from tests.test_pydough_functions.simple_pydough_functions import (
+    partition_by_shadowed_name,
     tablescan_plural,
     tablescan_singular,
 )
@@ -279,3 +281,19 @@ def test_window_child_reuse_identical_kwargs_different_order(
     node = pydough.from_string(query, answer_variable="result", metadata=graph)
     sql = pydough.to_sql(node, metadata=graph, database=db)
     assert sql.count("LAG(") == 1
+
+
+def test_shadowed_key_stays_on_its_own_side_of_the_join(
+    empty_sqlite_tpch_session: PyDoughSession,
+) -> None:
+    tree = build_hybrid_tree(empty_sqlite_tpch_session, partition_by_shadowed_name)
+    data, traversal = (child.subtree for child in tree.children)
+    assert traversal.join_keys is not None
+    [(left, right)] = traversal.join_keys
+    assert isinstance(left, HybridRefExpr) and left.name == "name"
+    assert isinstance(right, HybridBackRefExpr) and right.back_idx == 1
+    assert data.agg_keys is not None and isinstance(data.agg_keys[0], HybridRefExpr)
+    assert right.name == data.agg_keys[0].name
+    # The traversal already has the key in its join. It must not grow a
+    # CALCULATE that copies the internal alias onto the region.
+    assert right.name not in traversal.pipeline[-1].terms
