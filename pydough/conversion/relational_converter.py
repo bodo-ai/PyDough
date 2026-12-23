@@ -1372,10 +1372,10 @@ class RelTranslation:
                 new_expressions[expr.shift_back(1)] = column_ref
             return TranslationOutput(child_output.relational_node, new_expressions)
 
-        join_keys: list[tuple[HybridExpr, HybridExpr]] = []
-        assert node.subtree.agg_keys is not None
-        for agg_key in sorted(node.subtree.agg_keys, key=str):
-            join_keys.append((agg_key, agg_key))
+        assert preceding_hybrid is not None
+        join_keys = sorted(
+            node.join_key_pairs(preceding_hybrid), key=lambda pair: str(pair[1])
+        )
 
         result = self.join_outputs(
             context,

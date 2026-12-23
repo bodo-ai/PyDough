@@ -3873,6 +3873,16 @@ def partition_self_reference():
     return c1.CALCULATE(x=COUNT(c1))
 
 
+def partition_by_shadowed_name():
+    """The partition exposes name, while the original row uses a renamed key."""
+    return (
+        nations.CALCULATE(name=LOWER(name))
+        .PARTITION(name="groups", by=name)
+        .CALCULATE(name, region_key=MAX(nations.region.key))
+        .TOP_K(3, by=name.ASC())
+    )
+
+
 def partition_by_literal():
     """
     Test that passing a bare Python literal as PARTITION's

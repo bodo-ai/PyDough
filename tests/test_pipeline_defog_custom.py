@@ -107,6 +107,33 @@ def get_day_name(dt: pd.Timestamp):
     params=[
         pytest.param(
             PyDoughPandasTest(
+                """
+result = (
+    treatments.CALCULATE(
+        treatment_id=JOIN_STRINGS("-", doctor.first_name, doctor.last_name)
+    )
+    .PARTITION(name="g", by=treatment_id)
+    .CALCULATE(
+        treatment_id, n=COUNT(treatments), d=NDISTINCT(treatments.doctor.doc_id)
+    )
+    .TOP_K(3, by=treatment_id.ASC())
+)
+                """,
+                "DermTreatment",
+                lambda: pd.DataFrame(
+                    {
+                        "treatment_id": ["David-Johnson", "Emily-Brown", "Jane-Smith"],
+                        "n": [3, 3, 5],
+                        "d": [1, 1, 1],
+                    }
+                ),
+                "partition_shadowed_treatment",
+                order_sensitive=True,
+            ),
+            id="partition_shadowed_treatment",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
                 multi_partition_access_1,
                 "Broker",
                 lambda: pd.DataFrame(

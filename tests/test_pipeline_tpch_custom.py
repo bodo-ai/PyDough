@@ -150,6 +150,7 @@ from tests.test_pydough_functions.simple_pydough_functions import (
     part_reduced_size,
     partition_by_child_reference,
     partition_by_literal,
+    partition_by_shadowed_name,
     partition_child_inherited_term,
     partition_filter_1995_only,
     partition_filter_1996_only,
@@ -319,6 +320,123 @@ SQLITE_ONLY_SKIPPED_DIALECTS: set[str] = {
 
 @pytest.fixture(
     params=[
+        pytest.param(
+            PyDoughPandasTest(
+                """
+result = (
+    orders
+    .PARTITION(name="dates", by=order_date)
+    .CALCULATE(order_year=YEAR(order_date))
+    .PARTITION(name="years", by=order_year)
+    .CALCULATE(n_orders_in_year=COUNT(dates.orders))
+    .dates
+    .CALCULATE(order_date, pct_of_year=100.0 * COUNT(orders) / n_orders_in_year)
+    .TOP_K(3, by=(pct_of_year.DESC(), order_date.ASC()))
+)
+                """,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "order_date": ["1998-01-21", "1998-03-21", "1998-02-16"],
+                        "pct_of_year": [0.522365, 0.517875, 0.517127],
+                    }
+                ),
+                "nested_partition_child_aggregation",
+                order_sensitive=True,
+            ),
+            id="nested_partition_child_aggregation",
+        ),
+        # These joins are built before dialect-specific SQL generation.
+        pytest.param(
+            PyDoughPandasTest(
+                partition_by_shadowed_name,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "name": ["algeria", "argentina", "brazil"],
+                        "region_key": [0, 1, 1],
+                    }
+                ),
+                "partition_by_shadowed_name",
+                order_sensitive=True,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
+            ),
+            id="partition_by_shadowed_name",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                """
+result = (
+    nations.CALCULATE(name=LOWER(name), region_key=STRING(region_key))
+    .PARTITION(name="groups", by=(name, region_key))
+    .CALCULATE(
+        name, region_key, highest=MAX(nations.region.key),
+        n=NDISTINCT(nations.customers.key),
+    )
+    .TOP_K(3, by=name.ASC())
+)
+                """,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "name": ["algeria", "argentina", "brazil"],
+                        "region_key": ["0", "1", "1"],
+                        "highest": [0, 1, 1],
+                        "n": [5925, 5975, 5999],
+                    }
+                ),
+                "partition_shadowed_multiple_keys",
+                order_sensitive=True,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
+            ),
+            id="partition_shadowed_multiple_keys",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                """
+result = (
+    nations.CALCULATE(name=LOWER(name))
+    .PARTITION(name="groups", by=name)
+    .WHERE(COUNT(nations.customers) > 6000)
+    .CALCULATE(n=NDISTINCT(nations.customers.key))
+    .TOP_K(3, by=n.DESC())
+)
+                """,
+                "TPCH",
+                lambda: pd.DataFrame({"n": [6161, 6100, 6100]}),
+                "partition_shadowed_unprojected_key",
+                order_sensitive=True,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
+            ),
+            id="partition_shadowed_unprojected_key",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                """
+result = (
+    nations.CALCULATE(name=LOWER(name))
+    .PARTITION(name="groups", by=name)
+    .CALCULATE(bucket="all")
+    .PARTITION(name="buckets", by=bucket)
+    .CALCULATE(total=COUNT(groups.nations))
+    .groups.CALCULATE(name, total, region_key=MAX(nations.region.key))
+    .TOP_K(3, by=name.ASC())
+)
+                """,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "name": ["algeria", "argentina", "brazil"],
+                        "total": [25, 25, 25],
+                        "region_key": [0, 1, 1],
+                    }
+                ),
+                "partition_shadowed_nested_child",
+                order_sensitive=True,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
+            ),
+            id="partition_shadowed_nested_child",
+        ),
         pytest.param(
             PyDoughPandasTest(
                 simple_scan_top_five,
