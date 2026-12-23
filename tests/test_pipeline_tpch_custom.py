@@ -99,6 +99,7 @@ from tests.test_pydough_functions.simple_pydough_functions import (
     bad_child_reuse_5,
     chained_partition_transformed_key,
     cross_similar_partitions,
+    cross_table_scan_child_aggregation,
     cross_table_scan_reverse_singular,
     customer_largest_order_deltas,
     customer_most_recent_orders,
@@ -7651,6 +7652,29 @@ result = (
         ),
         pytest.param(
             PyDoughPandasTest(
+                cross_table_scan_child_aggregation,
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "moment_id": [1, 1, 2, 2, 3, 3],
+                        "customer_id": [1, 2, 1, 2, 1, 2],
+                        "total_ever": [
+                            587762.91,
+                            1028273.4299999999,
+                            587762.91,
+                            1028273.4299999999,
+                            587762.91,
+                            1028273.4299999999,
+                        ],
+                    }
+                ),
+                "cross_table_scan_child_aggregation",
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
+            ),
+            id="cross_table_scan_child_aggregation",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
                 cross_generated_collection_reverse_singular,
                 "TPCH",
                 lambda: pd.DataFrame({"k": [0, 1], "x": [0, 0]}),
@@ -8106,6 +8130,65 @@ result = (
                 order_sensitive=True,
             ),
             id="sql_macro_14",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "result = (\n"
+                "   customers.CALCULATE(\n"
+                "      n_nationkey=JOIN_STRINGS(' - ', nation.name, nation.region.name),\n"
+                "   )\n"
+                "   .PARTITION(name='groups', by=n_nationkey)\n"
+                "   .CALCULATE(n_nationkey, n_customers=COUNT(customers))\n"
+                "   .TOP_K(5, by=n_nationkey.ASC())\n"
+                ")",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "n_nationkey": [
+                            "ALGERIA - AFRICA",
+                            "ARGENTINA - AMERICA",
+                            "BRAZIL - AMERICA",
+                            "CANADA - AMERICA",
+                            "CHINA - ASIA",
+                        ],
+                        "n_customers": [5925, 5975, 5999, 6020, 6024],
+                    }
+                ),
+                "agg_join_transpose_key_collision_1",
+                order_sensitive=True,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
+            ),
+            id="agg_join_transpose_key_collision_1",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "result = (\n"
+                "   lines.CALCULATE(\n"
+                "      o_orderkey=JOIN_STRINGS('-', order.order_priority, order.order_status),\n"
+                "   )\n"
+                "   .PARTITION(name='groups', by=o_orderkey)\n"
+                "   .CALCULATE(o_orderkey, n=COUNT(lines), q=SUM(lines.quantity))\n"
+                "   .TOP_K(5, by=o_orderkey.ASC())\n"
+                ")",
+                "TPCH",
+                lambda: pd.DataFrame(
+                    {
+                        "o_orderkey": [
+                            "1-URGENT-F",
+                            "1-URGENT-O",
+                            "1-URGENT-P",
+                            "2-HIGH-F",
+                            "2-HIGH-O",
+                        ],
+                        "n": [581258, 583070, 37253, 581949, 582675],
+                        "q": [14841668, 14867390, 947555, 14848782, 14876006],
+                    }
+                ),
+                "agg_join_transpose_key_collision_2",
+                order_sensitive=True,
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
+            ),
+            id="agg_join_transpose_key_collision_2",
         ),
         pytest.param(
             PyDoughPandasTest(

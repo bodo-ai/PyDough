@@ -51,7 +51,11 @@ class Scan(RelationalNode):
         return self._unique_sets
 
     def node_equals(self, other: RelationalNode) -> bool:
-        return isinstance(other, Scan) and self.table_name == other.table_name
+        return (
+            isinstance(other, Scan)
+            and type(self) is type(other)
+            and self.table_name == other.table_name
+        )
 
     def accept(self, visitor: "RelationalVisitor") -> None:
         visitor.visit_scan(self)

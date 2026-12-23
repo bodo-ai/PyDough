@@ -78,6 +78,10 @@ from .testing_utilities import (
     run_e2e_error_test,
 )
 
+SQLITE_ONLY_SKIPPED_DIALECTS: set[str] = {
+    dialect.name for dialect in DatabaseDialect if dialect != DatabaseDialect.SQLITE
+}
+
 
 def get_day_name(dt: pd.Timestamp):
     """
@@ -2230,6 +2234,94 @@ result = (
                 kwargs={"pd": pd, "datetime": datetime},
             ),
             id="simplification_4",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "result = (\n"
+                "   cars.CALCULATE(\n"
+                "      _id,\n"
+                "      n=COUNT(sale_records.WHERE(salesperson.first_name == 'John')._id),\n"
+                "   )\n"
+                "   .WHERE(n > 0)\n"
+                ")",
+                "Dealership",
+                lambda: pd.DataFrame(
+                    {
+                        "_id": [3, 4, 6],
+                        "n": [1, 3, 1],
+                    }
+                ),
+                "redundant_agg_removal_key_collision_1",
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
+            ),
+            id="redundant_agg_removal_key_collision_1",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "result = (\n"
+                "   cars.CALCULATE(\n"
+                "      _id,\n"
+                "      n=COUNT(sale_records.WHERE(car.make == 'Toyota')._id),\n"
+                "   )\n"
+                "   .WHERE(n > 0)\n"
+                ")",
+                "Dealership",
+                lambda: pd.DataFrame(
+                    {
+                        "_id": [1],
+                        "n": [2],
+                    }
+                ),
+                "redundant_agg_removal_key_collision_2",
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
+            ),
+            id="redundant_agg_removal_key_collision_2",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "john_sales = sale_records.WHERE(\n"
+                "    salesperson.first_name == 'John'\n"
+                ")\n"
+                "\n"
+                "result = cars.CALCULATE(\n"
+                "    _id,\n"
+                "    n=COUNT(john_sales._id),\n"
+                "    total=SUM(john_sales.sale_price),\n"
+                ").WHERE(n > 0)",
+                "Dealership",
+                lambda: pd.DataFrame(
+                    {
+                        "_id": [3, 4, 6],
+                        "n": [1, 3, 1],
+                        "total": [47000.0, 142000.0, 26000.0],
+                    }
+                ),
+                "redundant_agg_removal_key_collision_sum",
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
+            ),
+            id="redundant_agg_removal_key_collision_sum",
+        ),
+        pytest.param(
+            PyDoughPandasTest(
+                "result = (\n"
+                "    cars.CALCULATE(min_sale_id=MIN(sale_records._id))\n"
+                "    .CALCULATE(min_car_id=MIN(sale_records.car._id))\n"
+                "    .WHERE(HAS(sale_records))\n"
+                "    .CALCULATE(_id, min_sale_id, min_car_id)\n"
+                "    .ORDER_BY(_id.ASC())\n"
+                ")",
+                "Dealership",
+                lambda: pd.DataFrame(
+                    {
+                        "_id": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+                        "min_sale_id": [1, 5, 2, 9, 7, 3, 8, 4, 10, 6],
+                        "min_car_id": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+                    }
+                ),
+                "redundant_agg_removal_renamed_unique_key",
+                skipped_dialects=SQLITE_ONLY_SKIPPED_DIALECTS,
+            ),
+            id="redundant_agg_removal_renamed_unique_key",
         ),
     ],
 )

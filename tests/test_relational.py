@@ -16,6 +16,7 @@ from pydough.relational import (
     EmptySingleton,
     Filter,
     Join,
+    JoinCardinality,
     JoinType,
     Limit,
     LiteralExpression,
@@ -23,6 +24,7 @@ from pydough.relational import (
     RelationalNode,
     RelationalRoot,
     Scan,
+    SqlQueryScan,
 )
 from pydough.types import BooleanType, NumericType, StringType
 from tests.testing_utilities import (
@@ -137,6 +139,24 @@ def test_scan_to_string(scan_node: Scan, output: str) -> None:
             ),
             False,
             id="different_nodes",
+        ),
+        pytest.param(
+            Scan("SELECT 1 AS a", {"a": make_relational_column_reference("a")}),
+            SqlQueryScan("SELECT 1 AS a", {"a": make_relational_column_reference("a")}),
+            False,
+            id="table_scan_then_sql_query_scan",
+        ),
+        pytest.param(
+            SqlQueryScan("SELECT 1 AS a", {"a": make_relational_column_reference("a")}),
+            Scan("SELECT 1 AS a", {"a": make_relational_column_reference("a")}),
+            False,
+            id="sql_query_scan_then_table_scan",
+        ),
+        pytest.param(
+            SqlQueryScan("SELECT 1 AS a", {"a": make_relational_column_reference("a")}),
+            SqlQueryScan("SELECT 1 AS a", {"a": make_relational_column_reference("a")}),
+            True,
+            id="matching_sql_query_scans",
         ),
     ],
 )
@@ -1214,6 +1234,18 @@ def test_root_to_string(root: RelationalRoot, output: str) -> None:
             False,
             id="different_nodes",
         ),
+        pytest.param(
+            RelationalRoot(build_simple_scan(), [], limit=make_relational_literal(2)),
+            RelationalRoot(build_simple_scan(), [], limit=make_relational_literal(2)),
+            True,
+            id="same_limit",
+        ),
+        pytest.param(
+            RelationalRoot(build_simple_scan(), [], limit=make_relational_literal(2)),
+            RelationalRoot(build_simple_scan(), [], limit=make_relational_literal(3)),
+            False,
+            id="different_limit",
+        ),
     ],
 )
 def test_root_equals(
@@ -1642,6 +1674,131 @@ def test_join_to_string(join: Join, output: str) -> None:
             ),
             False,
             id="different_nodes",
+        ),
+        pytest.param(
+            Join(
+                [build_simple_scan(), build_simple_scan()],
+                LiteralExpression(True, BooleanType()),
+                JoinType.INNER,
+                {},
+            ),
+            Join(
+                [build_simple_scan(), build_simple_scan()],
+                LiteralExpression(True, BooleanType()),
+                JoinType.INNER,
+                {},
+            ),
+            True,
+            id="same_reverse_cardinality",
+        ),
+        pytest.param(
+            Join(
+                [build_simple_scan(), build_simple_scan()],
+                LiteralExpression(True, BooleanType()),
+                JoinType.INNER,
+                {},
+            ),
+            Join(
+                [build_simple_scan(), build_simple_scan()],
+                LiteralExpression(True, BooleanType()),
+                JoinType.INNER,
+                {},
+                reverse_cardinality=JoinCardinality.SINGULAR_ACCESS,
+            ),
+            False,
+            id="different_reverse_cardinality",
+        ),
+        pytest.param(
+            Join(
+                [
+                    Project(build_simple_scan(), {"a": make_relational_literal(1)}),
+                    build_simple_scan(),
+                ],
+                LiteralExpression(True, BooleanType()),
+                JoinType.INNER,
+                {},
+            ),
+            Join(
+                [
+                    Project(build_simple_scan(), {"a": make_relational_literal(1)}),
+                    build_simple_scan(),
+                ],
+                LiteralExpression(True, BooleanType()),
+                JoinType.INNER,
+                {},
+            ),
+            True,
+            id="same_input_columns",
+        ),
+        pytest.param(
+            Join(
+                [
+                    Project(build_simple_scan(), {"a": make_relational_literal(1)}),
+                    build_simple_scan(),
+                ],
+                LiteralExpression(True, BooleanType()),
+                JoinType.INNER,
+                {},
+            ),
+            Join(
+                [
+                    Project(build_simple_scan(), {"a": make_relational_literal(2)}),
+                    build_simple_scan(),
+                ],
+                LiteralExpression(True, BooleanType()),
+                JoinType.INNER,
+                {},
+            ),
+            False,
+            id="different_input_columns",
+        ),
+        pytest.param(
+            Join(
+                [
+                    Scan("SELECT 1 AS a", {"a": make_relational_column_reference("a")}),
+                    build_simple_scan(),
+                ],
+                LiteralExpression(True, BooleanType()),
+                JoinType.INNER,
+                {},
+            ),
+            Join(
+                [
+                    SqlQueryScan(
+                        "SELECT 1 AS a", {"a": make_relational_column_reference("a")}
+                    ),
+                    build_simple_scan(),
+                ],
+                LiteralExpression(True, BooleanType()),
+                JoinType.INNER,
+                {},
+            ),
+            False,
+            id="table_scan_then_sql_query_scan",
+        ),
+        pytest.param(
+            Join(
+                [
+                    SqlQueryScan(
+                        "SELECT 1 AS a", {"a": make_relational_column_reference("a")}
+                    ),
+                    build_simple_scan(),
+                ],
+                LiteralExpression(True, BooleanType()),
+                JoinType.INNER,
+                {},
+            ),
+            Join(
+                [
+                    Scan("SELECT 1 AS a", {"a": make_relational_column_reference("a")}),
+                    build_simple_scan(),
+                ],
+                LiteralExpression(True, BooleanType()),
+                JoinType.INNER,
+                {},
+            ),
+            False,
+            id="sql_query_scan_then_table_scan",
         ),
     ],
 )
